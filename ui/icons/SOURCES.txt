@@ -1,0 +1,18 @@
+cribl.svg
+Official corporate full-color logo from the Cribl press kit:
+https://cribl.io/press-kit/
+https://images.ctfassets.net/xnqwd8kotbaj/10bv6ollFdzuXTCrzC5Lob/59f92428bc8d93ec22d42ee2c01dc245/Cribl.FULL_COLOR.svg
+Symbol only: wordmark removed and viewBox cropped. Original paths and #00CCCC color retained.
+
+cribl-stream.svg
+Official Stream full-color logo from the Cribl press kit:
+https://cribl.io/press-kit/
+https://images.ctfassets.net/xnqwd8kotbaj/7rbUhDnSLsEAunBhbswUpX/dd9cae05ae2b7800cb315a70d2e1abf0/CriblStream.FULL_COLOR-2.svg
+Stream.mark group only: wordmark removed and viewBox cropped. Original paths and colors retained.
+
+cribl-edge.svg
+Official Edge full-color logo from the Cribl press kit:
+https://cribl.io/press-kit/
+https://images.ctfassets.net/xnqwd8kotbaj/26Q3dI4BhA2eyaUcOcwKjL/d08be2e2ee6ae6fc3336b68592e325c4/CriblEdge.FULL_COLOR-1.svg
+Edge.Mark group only: wordmark removed and viewBox cropped. Original paths and colors retained.
+
