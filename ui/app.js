@@ -1,7 +1,7 @@
 'use strict';
 
 const $ = (selector) => document.querySelector(selector);
-const state = { config: null, status: null, catalog: null, portsWorkdir: null, versionsLoading: false, submitting: false, previewing: false, connected: false, exiting: false, savingExit: false, copyingPassword: false, newDeployment: false };
+const state = { config: null, status: null, catalog: null, portsWorkdir: null, versionsLoading: false, submitting: false, previewing: false, connected: false, exiting: false, savingExit: false, copyingPassword: false, newDeployment: false, architectureOpen: false };
 const oneShotServices = ['setup'];
 const containerActionStates = { start: ['created', 'exited'], stop: ['running', 'restarting', 'paused'], restart: ['created', 'exited', 'running', 'restarting'] };
 const componentHints = { edge: 'Collect at the edge', datagen: 'Sample events → DevNull' };
@@ -20,6 +20,7 @@ let pendingImmediateCleanup = false;
 let pendingCleanupWorkdir = null;
 let pendingDeployment = null;
 let previousSetup = 'cluster';
+let architectureZoom = 1;
 
 function renderPage(focus = false) {
   const pages = {
@@ -103,6 +104,42 @@ function renderSetups() {
   select.value = 'cluster';
 }
 
+function zoomArchitecture(zoom) {
+  architectureZoom = Math.min(3, Math.max(0.5, zoom));
+  const size = `${architectureZoom * 100}%`;
+  $('#architecture-image').style.width = size;
+  $('#architecture-image').style.height = size;
+  $('#architecture-zoom').textContent = size;
+  $('#architecture-zoom-out').disabled = architectureZoom === 0.5;
+  $('#architecture-zoom-in').disabled = architectureZoom === 3;
+  $('#architecture-viewport').scrollTop = 0;
+  $('#architecture-viewport').scrollLeft = 0;
+}
+
+function renderArchitecturePreview() {
+  $('#preview-architecture').disabled = !state.config?.setups?.length;
+  $('#preview-architecture').ariaExpanded = String(state.architectureOpen);
+  $('#architecture-panel').hidden = !state.architectureOpen;
+  if (!state.architectureOpen) return;
+  const setup = selectedSetup();
+  const image = $('#architecture-image');
+  if (image.dataset.setup === setup.id) return;
+  image.dataset.setup = setup.id;
+  $('#architecture-title').textContent = setup.label;
+  image.alt = `Architecture example for ${setup.label}: ${setup.components}.`;
+  image.hidden = true;
+  $('#architecture-loading').hidden = false;
+  $('#architecture-error').hidden = true;
+  image.src = `/architectures/${encodeURIComponent(setup.id)}.png`;
+  zoomArchitecture(1);
+}
+
+function closeArchitecturePreview() {
+  state.architectureOpen = false;
+  renderArchitecturePreview();
+  $('#preview-architecture').focus();
+}
+
 function busy() {
   return state.exiting || state.submitting || state.status?.job?.status === 'running';
 }
@@ -172,7 +209,7 @@ function resetDeploymentForm() {
 function supported(id, version) {
   const setup = selectedSetup();
   return (!version || Number(version.split('.')[0]) >= 4)
-    && (id !== 'edge' || setup.features.includes(id) || ['cluster', 'scaled', 'hybrid'].includes(setup.id));
+    && (id !== 'edge' || setup.features.includes(id) || ['cluster', 'scaled', 'hybrid'].includes(setup.preset || setup.id));
 }
 
 function renderComponents() {
@@ -244,6 +281,17 @@ function updateControls() {
   $('#setup-name').textContent = setup.label;
   $('#setup-components').textContent = setup.components;
   $('#setup-description').textContent = `Best for: ${setup.description}`;
+  renderArchitecturePreview();
+  $('#scenario-guide').hidden = !setup.scenario;
+  $('#scenario-steps').replaceChildren();
+  if (setup.scenario) {
+    for (const instruction of setup.scenario.steps) {
+      const step = document.createElement('li');
+      step.textContent = instruction;
+      $('#scenario-steps').append(step);
+    }
+    $('#scenario-success').textContent = `Success: ${setup.scenario.success}`;
+  }
   $('#setup-hint').textContent = deployment?.exists ? 'This deployment keeps its preset. Choose New deployment for another architecture.'
     : 'Self-hosted Cribl Stream and Edge · Docker Compose V2 required.';
   for (const input of document.querySelectorAll('#components input')) {
@@ -825,6 +873,32 @@ $('#copy-password').addEventListener('click', async () => {
   }
 });
 
+$('#preview-architecture').addEventListener('click', () => {
+  if (state.architectureOpen) return closeArchitecturePreview();
+  state.architectureOpen = true;
+  $('#architecture-image').dataset.setup = '';
+  renderArchitecturePreview();
+  $('#architecture-title').focus();
+});
+$('#close-architecture').addEventListener('click', closeArchitecturePreview);
+$('#architecture-panel').addEventListener('keydown', (event) => {
+  if (event.key === 'Escape') {
+    event.preventDefault();
+    closeArchitecturePreview();
+  }
+});
+$('#architecture-zoom-in').addEventListener('click', () => zoomArchitecture(architectureZoom + 0.25));
+$('#architecture-zoom-out').addEventListener('click', () => zoomArchitecture(architectureZoom - 0.25));
+$('#architecture-fit').addEventListener('click', () => zoomArchitecture(1));
+$('#architecture-image').addEventListener('load', () => {
+  $('#architecture-loading').hidden = true;
+  $('#architecture-image').hidden = false;
+});
+$('#architecture-image').addEventListener('error', () => {
+  $('#architecture-loading').hidden = true;
+  $('#architecture-image').hidden = true;
+  $('#architecture-error').hidden = false;
+});
 $('#setup-variant').addEventListener('change', () => {
   const setup = selectedSetup();
   const prior = state.config.setups.find((item) => item.id === previousSetup);

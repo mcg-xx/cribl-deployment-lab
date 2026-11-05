@@ -127,9 +127,10 @@ class DashboardTests(unittest.TestCase):
             self.dashboard.deploy({"version": "4.12.0", "features": ["stack"]})
 
     def test_presets_are_configured_and_deploy_the_selected_topology(self):
-        self.assertEqual([setup["label"] for setup in self.dashboard.config()["setups"]], [
+        self.assertEqual([setup["label"] for setup in self.dashboard.config()["setups"][:6]], [
             "Minimal lab", "Distributed Stream lab", "Scaled Stream lab", "Standalone Edge lab", "Stream + Edge lab", "Multi-instance lab",
         ])
+        self.assertEqual({setup["id"] for setup in self.dashboard.config()["setups"][6:]}, set(ui.SCENARIOS))
         with patch.object(self.dashboard, "start_job", return_value={}) as job:
             for setup in ui.SETUPS:
                 with self.subTest(setup=setup["id"]):
@@ -141,6 +142,24 @@ class DashboardTests(unittest.TestCase):
                     self.assertEqual(commands[0], ("stack", command))
                     self.assertEqual([feature for feature, _ in commands], ["stack", *setup["features"]])
                     self.assertEqual(self.dashboard.registry.versions.call_args.args[0], ["stack", *setup["features"]])
+
+    def test_scenario_types_keep_their_guides_and_use_base_preset_ports_and_components(self):
+        self.existing()
+        for identifier, scenario in ui.SCENARIOS.items():
+            with self.subTest(scenario=identifier):
+                setup = ui.selected_setup(identifier)
+                self.assertEqual(setup["scenario"], scenario)
+                self.assertTrue(scenario["steps"])
+                self.assertTrue(scenario["success"])
+                features = ui.selected_features([], identifier)
+                self.assertEqual(ui.deployment_ports(1000, identifier, features),
+                                 ui.deployment_ports(1000, scenario["preset"], features))
+                self.assertEqual(ui.compatible("4.19.2", ["stack", "edge"], identifier),
+                                 scenario["preset"] in {"cluster", "scaled", "hybrid"})
+                (self.dashboard.workdir / "SETUP").write_text(identifier + "\n")
+                self.assertEqual(self.dashboard.deployment()["setup"], identifier)
+        for identifier in ("worker-recovery", "leader-outage"):
+            self.assertIn("datagen", ui.selected_features([], identifier))
 
     def test_presets_validate_input_versions_and_keep_existing_topology(self):
         with patch.object(self.dashboard, "start_job") as job:
@@ -750,7 +769,28 @@ class HttpTests(unittest.TestCase):
                 status, data, headers = self.request(path)
                 self.assertEqual(status, 200)
                 self.assertEqual(data, (ui.UI / path[1:]).read_bytes())
-                self.assertEqual(headers["Content-Type"], "image/gif" if path.endswith(".gif") else "image/svg+xml")
+                self.assertEqual(headers["Content-Type"], "image/png" if path.endswith(".png") else "image/svg+xml")
+
+    def test_architecture_images_are_served_locally_for_every_setup(self):
+        for setup in ui.SETUPS:
+            with self.subTest(setup=setup["id"]):
+                status, data, headers = self.request(f"/architectures/{setup['id']}.png")
+                self.assertEqual(status, 200)
+                self.assertEqual(headers["Content-Type"], "image/png")
+                self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+                self.assertEqual(data, (ui.ROOT / "output/imagegen/architectures" / f"{setup['id']}.png").read_bytes())
+
+    def test_architecture_images_keep_the_static_allowlist_and_request_protection(self):
+        for path in ["/architectures/unknown.png", "/architectures/../server.py",
+                     "/architectures/%2e%2e/server.py", "/architectures/minimal.png/../prompts.json",
+                     "/architectures/prompts.json", "/architectures/scenario-prompts.json",
+                     "/architectures/cribl-deployment-architectures.zip", "/architectures/cribl-scenario-architectures.zip"]:
+            with self.subTest(path=path):
+                self.assertEqual(self.request(path)[0], 404)
+        for headers in [{"Host": "attacker.example"}, {"Origin": "https://attacker.example"},
+                        {"Sec-Fetch-Site": "cross-site"}]:
+            with self.subTest(headers=headers):
+                self.assertEqual(self.request("/architectures/minimal.png", headers=headers)[0], 403)
 
     def test_deployment_selection_endpoint_requires_csrf_and_returns_selected_config(self):
         config = json.loads(self.request("/api/config")[1])
@@ -774,7 +814,7 @@ class HttpTests(unittest.TestCase):
             self.assertFalse(self.server.dashboard.stopping.is_set())
             shutdown.assert_not_called()
 
-    def test_header_cribl_icon_is_served_as_svg(self):
+    def test_header_and_cribl_product_logos_are_served(self):
         for filename in ("cribl.svg", "cribl-stream.svg", "cribl-edge.svg"):
             with self.subTest(filename=filename):
                 status, data, headers = self.request("/icons/" + filename)
@@ -783,7 +823,11 @@ class HttpTests(unittest.TestCase):
                 self.assertIn(b"<svg", data)
         status, page, headers = self.request("/")
         self.assertEqual(status, 200)
-        self.assertIn(b'src="/icons/cribl.svg"', page)
+        status, data, headers = self.request("/icons/cribl-deployment-lab.png")
+        self.assertEqual(status, 200)
+        self.assertEqual(headers["Content-Type"], "image/png")
+        self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
+        self.assertIn(b'src="/icons/cribl-deployment-lab.png"', page)
         self.assertIn(b'aria-label="Cribl deployment lab home"', page)
 
     def test_individual_action_endpoint_targets_one_container_and_rejects_stale_targets(self):

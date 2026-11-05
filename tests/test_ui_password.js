@@ -15,6 +15,7 @@ function fixture({ unavailable = false, missingClipboardItem = false, denied = f
       value: '', textContent: '', open: false, listeners: {},
       classList: { toggle() {}, add() {} },
       addEventListener(event, listener) { this.listeners[event] = listener; },
+      replaceChildren() {},
     });
     return elements.get(selector);
   }

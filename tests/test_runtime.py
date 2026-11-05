@@ -154,7 +154,8 @@ class RuntimeTests(unittest.TestCase):
         self.assertEqual(source["connections"], [{"output": "devnull"}])
         self.assertFalse(source["sendToRoutes"])
         self.assertEqual(source["samples"], [{"sample": "weblog", "eventsPerSec": 10}])
-        deploy = next(kwargs for _, path, kwargs in calls if path.endswith("/deploy"))
+        path, deploy = next((path, kwargs) for _, path, kwargs in calls if path.endswith("/deploy"))
+        self.assertEqual(path, "master/groups/default/deploy")
         self.assertEqual(deploy["method"], "PATCH")
         self.assertEqual(deploy["data"], {"version": "abcd1234"})
         self.assertTrue((self.workdir / "datagen-compose.yml").is_file())
@@ -211,6 +212,22 @@ class RuntimeTests(unittest.TestCase):
             self.deployment.add_datagen(VERSION)
         self.assertFalse(any(path == "system/inputs" and kwargs.get("method") == "POST" for _, path, kwargs in calls))
         self.assertTrue((self.workdir / "datagen-compose.yml").exists())
+
+    def test_completed_datagen_repeat_does_not_make_an_empty_commit(self):
+        self.create("cluster")
+        (self.workdir / "datagen-compose.yml").write_text('{"services":{}}')
+        calls = []
+        default = self.fake_api(calls, fail_commit=True)
+        def response(port, path, **kwargs):
+            if path == "m/default/system/inputs" and kwargs.get("method", "GET") == "GET":
+                return {"items": [{"id": "lab_datagen", "type": "datagen", "disabled": False, "sendToRoutes": False,
+                                   "samples": [{"sample": "weblog", "eventsPerSec": 10}],
+                                   "connections": [{"output": "devnull"}]}]}
+            return default(port, path, **kwargs)
+        with patch.object(runtime, "api", side_effect=response), patch.object(runtime, "wait_ready"):
+            self.deployment.add_datagen(VERSION)
+        self.assertFalse(any(path == "version/commit" or path.endswith("/deploy") for _, path, _ in calls))
+        self.assertFalse((self.workdir / ".dashboard-incomplete").exists())
 
     def cleanup_commands(self, *, owner=None, shared=True, fail_remove=False, bad_container=False):
         calls = []
@@ -368,6 +385,29 @@ class RuntimeTests(unittest.TestCase):
             WAIT_ENROLLED(9000, "secret", {"stream": {"worker1", "worker2"}}, timeout=2)
         self.assertEqual(api.call_count, 4)
 
+    def test_enrollment_accepts_legacy_combined_node_list_without_disconnected(self):
+        members = [{"status": "healthy", "group": group, "info": {"hostname": name}}
+                   for group, names in (("default", ("worker1", "worker2")),
+                                        ("default_fleet", ("edge1", "edge2"))) for name in names]
+        def response(port, path, **kwargs):
+            if path == "auth/login":
+                return {"token": "token"}
+            self.assertEqual(path, "master/workers")
+            self.assertEqual(kwargs["token"], "token")
+            return {"items": members, "count": 4}
+        with patch.object(runtime, "api", side_effect=response), patch.object(runtime.time, "monotonic", side_effect=[0, 0, 0, 1, 2]), patch.object(runtime.time, "sleep") as sleep:
+            WAIT_ENROLLED(9000, "secret", {"stream": {"worker1", "worker2"}, "edge": {"edge1", "edge2"}}, timeout=1)
+        sleep.assert_not_called()
+
+    def test_enrollment_timeout_includes_last_api_or_authentication_error(self):
+        for path, method, code in (("auth/login", "POST", 401), ("master/workers", "GET", 404)):
+            with self.subTest(path=path):
+                message = f"Cribl {method} {path} returned HTTP {code}."
+                responses = [RuntimeError(message)] if path == "auth/login" else [{"token": "token"}, RuntimeError(message)]
+                with patch.object(runtime, "api", side_effect=responses), patch.object(runtime.time, "monotonic", side_effect=[0, 0, 1, 2]), patch.object(runtime.time, "sleep"):
+                    with self.assertRaisesRegex(RuntimeError, "Timed out.*worker1.*" + message):
+                        WAIT_ENROLLED(9000, "secret", {"stream": {"worker1"}}, timeout=1)
+
     def test_enrollment_deadline_rejects_wrong_group(self):
         response = {"items": [{"status": "healthy", "disconnected": False, "group": "other", "info": {"hostname": "edge1"}}]}
         with patch.object(runtime, "api", side_effect=[{"token": "token"}, response]), patch.object(runtime.time, "monotonic", side_effect=[0, 0, 1, 2]), patch.object(runtime.time, "sleep"):
@@ -388,6 +428,16 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(runtime.read_api(9000, "system/inputs", "secret"), {"items": []})
         self.assertEqual(api.call_count, 2)
         self.assertTrue(all(call.kwargs.get("method", "GET") == "GET" for call in api.call_args_list))
+
+    def test_enrollment_waits_for_both_edge_nodes_to_apply_fleet_revision(self):
+        def member(name, revision):
+            return {"status": "healthy", "group": "default_fleet", "info": {
+                "hostname": name, "cribl": {"config": {"version": revision}}}}
+        responses = [{"token": "token"}, {"items": [member("edge1", "new"), member("edge2", "old")]},
+                     {"items": [member("edge1", "new"), member("edge2", "new")]}]
+        with patch.object(runtime, "api", side_effect=responses) as api, patch.object(runtime.time, "sleep"):
+            WAIT_ENROLLED(9000, "secret", {"edge": {"edge1", "edge2"}}, edge_revision="new")
+        self.assertEqual(api.call_count, 3)
 
     def test_read_api_retry_is_bounded(self):
         with patch.object(runtime, "api", side_effect=RuntimeError("HTTP 500")), patch.object(runtime.time, "monotonic", side_effect=[0, 0, 1, 2]), patch.object(runtime.time, "sleep"):

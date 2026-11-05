@@ -19,9 +19,11 @@ import urllib.request
 try:
     from .deployments import Catalog, canonical_path, read_identity
     from .topologies import DISTRIBUTED, PRESETS, build_compose, validate_version
+    from .scenarios import SCENARIOS, SAMPLE_EVENTS, config_for, preset_for
 except ImportError:
     from deployments import Catalog, canonical_path, read_identity
     from topologies import DISTRIBUTED, PRESETS, build_compose, validate_version
+    from scenarios import SCENARIOS, SAMPLE_EVENTS, config_for, preset_for
 
 
 class NoRedirect(urllib.request.HTTPRedirectHandler):
@@ -143,21 +145,25 @@ def read_api(port, path, token, timeout=60):
             time.sleep(min(2, max(0, deadline - time.monotonic())))
 
 
-def wait_enrolled(port, password, expected, timeout=300, revision=None):
+def wait_enrolled(port, password, expected, timeout=300, revision=None, edge_revision=None):
     """A healthy process is not sufficient: managed nodes must reach their Leader."""
     pending = dict(expected)
     deadline = time.monotonic() + timeout
     token = None
+    errors = {}
     while pending:
         for product, names in list(pending.items()):
             remaining = deadline - time.monotonic()
             if remaining <= 0:
+                detail = "; ".join(f"{product}: {error}" for product, error in errors.items() if product in pending)
                 raise RuntimeError("Timed out waiting for managed Cribl nodes to enroll with their Leader: "
-                                   + ", ".join(sorted(name for group in pending.values() for name in group)))
+                                   + ", ".join(sorted(name for group in pending.values() for name in group))
+                                   + (". Last Leader API error: " + detail if detail else ""))
             try:
                 if token is None:
                     token = authenticate(port, password, timeout=min(5, remaining))
-                result = api(port, f"products/{product}/workers", token=token, timeout=min(5, remaining))
+                # Older Cribl releases expose only this combined Worker/Edge endpoint.
+                result = api(port, "master/workers", token=token, timeout=min(5, remaining))
                 members = result.get("items")
                 if not isinstance(members, list):
                     raise RuntimeError("Cribl returned an invalid managed-node list.")
@@ -165,14 +171,17 @@ def wait_enrolled(port, password, expected, timeout=300, revision=None):
                 connected = {item.get("info", {}).get("hostname") for item in members
                              if isinstance(item, dict) and isinstance(item.get("info"), dict)
                              and isinstance(item["info"].get("hostname"), str)
-                             and item.get("status") == "healthy" and item.get("disconnected") is False
+                             and item.get("status") == "healthy" and item.get("disconnected", False) is False
                              and item.get("group") == group
                              and (revision is None or product != "stream"
-                                  or item["info"].get("cribl", {}).get("config", {}).get("version") == revision)}
+                                  or item["info"].get("cribl", {}).get("config", {}).get("version") == revision)
+                             and (edge_revision is None or product != "edge"
+                                  or item["info"].get("cribl", {}).get("config", {}).get("version") == edge_revision)}
+                errors.pop(product, None)
                 if names.issubset(connected):
                     del pending[product]
-            except (RuntimeError, TypeError, AttributeError):
-                pass
+            except (RuntimeError, TypeError, AttributeError) as error:
+                errors[product] = str(error)
         if pending:
             time.sleep(min(2, max(0, deadline - time.monotonic())))
 
@@ -211,7 +220,9 @@ class Deployment:
         if version is not None and installed != version:
             raise ValueError("The requested version does not match this deployment. Select its installed version.")
         self.version = installed
-        self.setup = (self.workdir / "SETUP").read_text().strip()
+        saved_setup = (self.workdir / "SETUP").read_text().strip()
+        self.scenario = saved_setup if saved_setup in SCENARIOS else None
+        self.setup = preset_for(saved_setup)
         if self.setup not in PRESETS:
             raise ValueError("The saved Cribl setup is invalid.")
         values = {}
@@ -238,7 +249,7 @@ class Deployment:
     def incomplete(self, action):
         private_write(self.workdir / ".dashboard-incomplete", f"Cribl {action} is unfinished. Inspect the activity log before retrying or deleting this lab.\n")
 
-    def ready(self, revision=None):
+    def ready(self, revision=None, edge_revision=None):
         print("Waiting for every Cribl node to report healthy…", flush=True)
         ports = self.ports()
         wait_ready(ports)
@@ -247,11 +258,15 @@ class Deployment:
             edge_nodes = {name for name in ports if name.startswith("edge")}
             if edge_nodes:
                 expected["edge"] = edge_nodes
-            wait_enrolled(9000 + self.offset, self.password, expected, revision=revision)
+            wait_enrolled(9000 + self.offset, self.password, expected, revision=revision,
+                          **({"edge_revision": edge_revision} if edge_revision is not None else {}))
         (self.workdir / ".dashboard-incomplete").unlink(missing_ok=True)
 
     def create(self, version, setup):
         validate_version(version)
+        scenario = setup if setup in SCENARIOS else None
+        saved_setup = setup
+        setup = preset_for(setup)
         if setup not in PRESETS:
             raise ValueError("Choose a supported Cribl deployment setup.")
         if self.workdir.exists():
@@ -266,13 +281,13 @@ class Deployment:
         self.workdir.parent.mkdir(parents=True, exist_ok=True)
         self.workdir.mkdir(mode=0o700)
         private_write(self.workdir / "PRODUCT", "cribl\n")
-        self.version, self.setup = version, setup
+        self.version, self.setup, self.scenario = version, setup, scenario
         # Fixed category characters satisfy Cribl's password complexity rule.
         self.password = "LabA1_" + secrets.token_hex(24)
         self.token = secrets.token_hex(32)
         private_write(self.workdir / ".env", f"COMPOSE_PROJECT_NAME={self.project}\nPORT_OFFSET={self.offset}\nCRIBL_ADMIN_PASSWORD={self.password}\nCRIBL_DIST_TOKEN={self.token}\n")
         private_write(self.workdir / "VERSION", version + "\n")
-        private_write(self.workdir / "SETUP", setup + "\n")
+        private_write(self.workdir / "SETUP", saved_setup + "\n")
         private_write(self.workdir / ".deployment-images", f"cribl/cribl:{version}\n")
         write_compose(self.workdir / "stack-compose.yml", build_compose(version, setup, self.offset, self.password, self.token))
         self.incomplete("deployment")
@@ -291,7 +306,62 @@ class Deployment:
         (self.workdir / ".dashboard-incomplete").unlink(missing_ok=True)
         if setup in {"edge", "hybrid"}:
             write_compose(self.workdir / "edge-compose.yml", {"services": {}})
+        if scenario:
+            self.configure_scenario()
         print(f"Cribl is ready. Open http://127.0.0.1:{(9420 if setup == 'edge' else 9000) + self.offset} and use the dashboard's Copy admin password control.", flush=True)
+
+    def configure_scenario(self):
+        """Install exercises only on a newly created lab; never rewrite a user's lab."""
+        self.incomplete("scenario setup")
+        if self.scenario in {"worker-recovery", "leader-outage"}:
+            self.add_datagen(self.version)
+            self.incomplete("scenario setup")
+        else:
+            port = 9000 + self.offset
+            token = authenticate(port, self.password)
+            targets = [(port, token, "m/default/" if self.setup in DISTRIBUTED else "", False, 0)]
+            if self.setup == "multi-instance":
+                targets.append((9001 + self.offset, authenticate(9001 + self.offset, self.password), "", False, 1))
+            if self.setup == "hybrid":
+                targets.append((port, token, "m/default_fleet/", True, 0))
+            for target_port, session, prefix, edge, variant in targets:
+                read_api(target_port, prefix + "pipelines", session)
+                config = config_for(self.scenario, variant=variant, edge=edge)
+                for kind, endpoint in (("samples", "system/samples"), ("outputs", "system/outputs"),
+                                       ("pipelines", "pipelines"), ("inputs", "system/inputs")):
+                    for payload in config[kind]:
+                        api(target_port, prefix + endpoint, method="POST", data=payload, token=session)
+                if config["routes"]:
+                    tables = read_api(target_port, prefix + "routes", session).get("items")
+                    if (not isinstance(tables, list) or len(tables) != 1 or not isinstance(tables[0], dict)
+                            or tables[0].get("id") != "default" or not isinstance(tables[0].get("routes"), list)):
+                        raise RuntimeError("Cribl returned an invalid default route table; scenario routes were not changed.")
+                    routes = tables[0]
+                    routes["routes"] = config["routes"] + routes["routes"]
+                    api(target_port, prefix + "routes/default", method="PATCH", data=routes, token=session)
+                committed = api(target_port, "version/commit", method="POST",
+                                data={"message": "Prepare " + self.scenario + (" Edge" if edge else "")}, token=session)
+                if self.setup in DISTRIBUTED:
+                    try:
+                        revision = committed["items"][0]["commit"]
+                    except (KeyError, IndexError, TypeError):
+                        raise RuntimeError("Cribl did not return a scenario commit revision; configuration was not deployed.") from None
+                    if not isinstance(revision, str) or not revision:
+                        raise RuntimeError("Cribl returned an invalid scenario commit revision; configuration was not deployed.")
+                    group = "default_fleet" if edge else "default"
+                    api(target_port, f"master/groups/{group}/deploy", method="PATCH", data={"version": revision}, token=session)
+                    api(target_port, "version/commit", method="POST",
+                        data={"message": "Sync scenario deployment", "files": ["local/cribl/groups.yml"]}, token=session)
+                    if edge:
+                        self.ready(edge_revision=revision)
+                    else:
+                        self.ready(revision=revision)
+                    self.incomplete("scenario setup")
+        private_write(self.workdir / "SCENARIO.json", json.dumps(SCENARIOS[self.scenario], indent=2) + "\n")
+        if self.scenario == "security-onboarding":
+            private_write(self.workdir / "sample-syslog.txt", "\n".join(event["_raw"] for event in SAMPLE_EVENTS[self.scenario]) + "\n")
+        (self.workdir / ".dashboard-incomplete").unlink(missing_ok=True)
+        print(f"Scenario {self.scenario} is prepared. Follow the dashboard exercise steps.", flush=True)
 
     def add_edge(self, version):
         self.load(version)
@@ -353,6 +423,9 @@ class Deployment:
                         matches = all(actual[0].get(field) == value for field, value in desired[key][0].items())
                 if not matches:
                     raise ValueError("A different Source named lab_datagen exists. Rename it in Cribl before adding the lab Datagen.")
+                if (self.workdir / "datagen-compose.yml").is_file():
+                    # A completed Source needs no empty commit or redeploy.
+                    continue
             else:
                 api(port, prefix + "system/inputs", method="POST", data=desired, token=token)
             data = {"message": "Enable lab Datagen to DevNull"}
@@ -368,7 +441,7 @@ class Deployment:
                     raise RuntimeError("Cribl did not return a commit revision; Datagen was not deployed.") from None
                 if not isinstance(revision, str) or not revision:
                     raise RuntimeError("Cribl returned an invalid commit revision; Datagen was not deployed.")
-                api(port, "products/stream/groups/default/deploy", method="PATCH", data={"version": revision}, token=token)
+                api(port, "master/groups/default/deploy", method="PATCH", data={"version": revision}, token=token)
                 api(port, "version/commit", method="POST", data={"message": "Sync lab Datagen deployment", "files": ["local/cribl/groups.yml"]}, token=token)
         self.ready(revision=revision)
         write_compose(self.workdir / "datagen-compose.yml", {"services": {}})
@@ -445,7 +518,7 @@ def main(argv=None):
     actions = parser.add_subparsers(dest="action", required=True)
     stack = actions.add_parser("stack", aliases=["build", "start"], help="Create a new Cribl lab")
     stack.add_argument("version", type=validate_version)
-    stack.add_argument("setup", choices=PRESETS, default="cluster", nargs="?")
+    stack.add_argument("setup", choices=[*PRESETS, *SCENARIOS], default="cluster", nargs="?")
     for name in ("edge", "datagen"):
         addon = actions.add_parser(name, help="Add " + name + " to an existing Cribl lab")
         addon.add_argument("version", type=validate_version)

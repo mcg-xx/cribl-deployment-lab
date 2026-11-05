@@ -12,7 +12,8 @@
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="topbar">
     <a class="brand" href="/" data-navigation aria-label="Cribl deployment lab home">
-      <img class="brand-symbol" src="/icons/cribl.svg" width="36" height="36" alt="">
+      <img class="brand-symbol" src="/icons/cribl-deployment-lab.png" width="44" height="44" alt="">
+      <span class="brand-wordmark" aria-hidden="true"><span class="brand-name">Cribl</span><span class="brand-tagline">DEPLOYMENT LAB</span></span>
     </a>
     <span class="header-divider"></span><span class="workspace-name">Deployment manager</span>
     <span class="local-badge"><span class="dot"></span>Local workspace</span>
@@ -61,10 +62,11 @@
         <section class="panel setup-panel" id="setup" aria-labelledby="setup-title">
           <div class="panel-heading"><div><div class="section-kicker">CONFIGURE</div><h2 id="setup-title">Deployment setup</h2><span class="badge info" id="setup-mode" aria-live="polite" hidden>NEW DEPLOYMENT</span></div><span class="step-label">01</span></div>
           <form id="deploy-form">
-            <div class="field-heading"><label for="setup-variant">Deployment preset</label></div>
+            <div class="field-heading"><label for="setup-variant">Deployment preset</label><button type="button" class="text-button" id="preview-architecture" aria-controls="architecture-panel" aria-expanded="false" disabled>Preview</button></div>
             <select id="setup-variant" name="setup" aria-describedby="setup-hint" required disabled><option value="cluster">Distributed Stream</option></select>
             <p class="field-hint" id="setup-hint">Choose the architecture for your lab.</p>
             <div class="base-component"><span class="component-icon cyan" aria-hidden="true">◈</span><div><strong id="setup-name">Distributed Stream</strong><p id="setup-components">Leader + 2 Stream Workers</p><p id="setup-description">Best for: Routing, processing and distributed data collection</p></div></div>
+            <details id="scenario-guide" class="capability-note" open hidden><summary>Scenario instructions</summary><p class="field-hint">Use synthetic data. Inspect results in Preview or Live capture; finished events go to DevNull. Keep the project-managed lab_datagen unchanged.</p><ol id="scenario-steps" class="field-hint"></ol><p id="scenario-success" class="field-hint"></p></details>
             <div class="field-heading"><label for="version">Cribl version</label><button type="button" class="text-button" id="refresh-versions">Refresh releases</button></div>
             <select id="version" name="version" required disabled><option value="">Loading available releases…</option></select>
             <p class="field-hint" id="version-hint" aria-live="polite">Versions are checked against your selected components.</p>
@@ -77,6 +79,16 @@
           </form>
         </section>
         <div class="monitor-column">
+          <section class="panel architecture-panel" id="architecture-panel" aria-labelledby="architecture-title" hidden>
+            <div class="panel-heading"><div><div class="section-kicker">ARCHITECTURE EXAMPLE</div><h2 id="architecture-title" tabindex="-1"></h2></div><button type="button" class="button secondary compact" id="close-architecture" aria-label="Close architecture preview">Close ×</button></div>
+            <div class="architecture-toolbar" role="group" aria-label="Architecture zoom controls">
+              <button type="button" class="button secondary compact" id="architecture-zoom-out" aria-label="Zoom out">−</button><output id="architecture-zoom" aria-live="polite">100%</output><button type="button" class="button secondary compact" id="architecture-zoom-in" aria-label="Zoom in">+</button><button type="button" class="button secondary compact" id="architecture-fit">Fit</button>
+              <span class="field-hint">Example for this preset; optional components may differ.</span>
+            </div>
+            <p id="architecture-loading" class="field-hint architecture-message" role="status" hidden>Loading architecture example…</p>
+            <p id="architecture-error" class="inline-error" role="status" hidden>Unable to load the architecture example. Close and reopen the preview to retry.</p>
+            <div class="architecture-viewport" tabindex="0" role="region" aria-label="Architecture diagram"><img id="architecture-image" alt="" hidden></div>
+          </section>
           <section class="panel containers-panel" aria-labelledby="containers-title">
             <div class="monitor-header">
               <div class="monitor-heading"><div class="section-kicker">MONITOR</div><h2 id="containers-title">Containers <span class="count-badge" id="container-count">0</span></h2></div>

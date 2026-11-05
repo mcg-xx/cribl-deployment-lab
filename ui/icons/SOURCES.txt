@@ -16,3 +16,8 @@ https://cribl.io/press-kit/
 https://images.ctfassets.net/xnqwd8kotbaj/26Q3dI4BhA2eyaUcOcwKjL/d08be2e2ee6ae6fc3336b68592e325c4/CriblEdge.FULL_COLOR-1.svg
 Edge.Mark group only: wordmark removed and viewBox cropped. Original paths and colors retained.
 
+cribl-deployment-lab.png
+Header icon derived from the project's chosen option 3 Container Launch logo:
+../../output/imagegen/logos/03-container-launch.png
+Icon-only version with a transparent background and ivory container details.
+

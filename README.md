@@ -27,6 +27,8 @@ Allow enough memory and CPU for the chosen number of Cribl containers. Minimal i
 
 The `hybrid` ID here means a local Stream + Edge lab. It does not provision a Cribl.Cloud Leader or a cloud hybrid deployment. The independent Stream instances do not replicate data or perform cross-cluster search.
 
+Eight additional scenario deployment types prepare the exercises automatically: security onboarding, sensitive-data removal, noise reduction, processing comparison, configuration rollout, Worker recovery, Leader outage, and Edge-to-Stream collection. Choose their names in the preset picker. See the [scenario guide and validation report](docs/scenarios.md) for IDs, prepared resources, commands, and success checks.
+
 Choose **Cribl Edge** to add managed Edge Nodes to a distributed or scaled lab. Edge is included in the standalone Edge and Stream + Edge presets. **Sample data** configures native Datagen with a DevNull destination so you can practice pipelines and see activity without external data or storage. DevNull discards events; change the destination in Cribl to retain data.
 
 The version picker discovers stable numbered `cribl/cribl` tags from Docker Hub and supports the 4.x–9.x version format. It does not deploy a floating `latest` tag. A published tag does not guarantee that every old release supports your machine or all recent Cribl behavior. Registry failures are shown explicitly; cached results are labeled stale.
@@ -40,7 +42,9 @@ The version picker discovers stable numbered `cribl/cribl` tags from Docker Hub 
 5. Choose **New deployment** to create another version or architecture without replacing the selected lab. Use the deployment selector to switch between saved labs, including stopped ones. Add-ons keep the existing version, preset, and directory.
 6. Use **Port assignments** to browse saved mappings and **Docker images** for locally downloaded Cribl images. Both preserve the existing multiple-deployment workflow.
 
-Creation waits for every node to become healthy and for managed Workers/Edge Nodes to enroll with their Leader. Sample-data deployment also waits for Stream Workers to apply the committed configuration.
+Use **Preview** beside **Deployment preset** to view that type's architecture example above Monitor. The panels share the same size; zoom in or out, use **Fit**, or close the preview to bring Monitor back up. An open preview follows preset and saved-deployment changes. These images illustrate the preset; optional components may differ.
+
+Creation waits for every node to become healthy and for managed Workers/Edge Nodes to enroll with their Leader. Sample-data deployment also waits for Stream Workers to apply the committed configuration. The Edge-to-Stream scenario also waits for both Edge Nodes to report the deployed Fleet revision.
 
 The dashboard refreshes runtime state every three seconds. **UP**, **STARTING**, **STOPPED**, **DEGRADED**, and **UNKNOWN** summarize observed containers. UP does not detect a deleted/missing service container or certify that Workers have joined the Leader. Cribl's own Workers/Fleets and Monitoring views provide product-level topology, throughput, sources, destinations, and pipeline health.
 
@@ -116,4 +120,4 @@ node --test tests/test_*.js
 bash tests/test_script.sh
 ```
 
-Tests cover configuration generation, deployment/catalog isolation, port reservation, validation and failure paths, dashboard actions and request security, release discovery, and browser UI behavior. The conversion passed 172 Python tests and 94 JavaScript tests, including real Compose normalization of all six presets. Live checks used Cribl 4.19.2: standalone Stream and Edge through create → sample data → cleanup, a Leader with two Workers and two managed Edge Nodes, generated admin login, actual Worker/Edge enrollment, and Datagen events reaching DevNull. The live Docker Hub catalog was also checked. Other Cribl releases and full host collection were not validated; rendered browser inspection was unavailable in the execution environment.
+Tests cover configuration generation, deployment/catalog isolation, port reservation, validation and failure paths, dashboard actions and request security, release discovery, and browser UI behavior. The current checks pass 199 Python tests and 100 JavaScript tests, including real Compose normalization of all six presets. Live checks used Cribl 4.19.2: standalone Stream and Edge through create → sample data → cleanup, a Leader with two Workers and two managed Edge Nodes, generated admin login, actual Worker/Edge enrollment, and Datagen events reaching DevNull. The live Docker Hub catalog was also checked. Other Cribl releases and full host collection were not validated; rendered browser inspection was unavailable in the execution environment.

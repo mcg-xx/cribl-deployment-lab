@@ -15,18 +15,28 @@ const setups = [
   ['hybrid', 'Stream + Edge', 'Leader + 2 Stream Workers + 2 Edge nodes', 'End-to-end collection and routing'],
   ['multi-instance', 'Independent Stream instances', '2 standalone Stream instances', 'Independent configurations and destinations'],
 ].map(([id, label, components, description]) => ({ id, label, components, description, minMajor: 4, features: ['edge', 'hybrid'].includes(id) ? ['edge'] : [] }));
+for (const [id, preset] of [
+  ['security-onboarding', 'minimal'], ['sensitive-data', 'minimal'], ['noise-reduction', 'minimal'],
+  ['processing-comparison', 'multi-instance'], ['configuration-rollout', 'scaled'],
+  ['worker-recovery', 'cluster'], ['leader-outage', 'cluster'], ['edge-to-stream', 'hybrid'],
+]) {
+  const base = setups.find((setup) => setup.id === preset);
+  setups.push({ ...base, id, preset, label: id, features: ['worker-recovery', 'leader-outage'].includes(id) ? ['datagen'] : base.features,
+    scenario: { steps: [`Follow ${id} instructions`, 'Inspect captured events'], success: `Complete ${id}` } });
+}
 
 function fixture({ installed = false } = {}) {
   const elements = new Map();
   function node() {
     return {
-      value: '', textContent: '', checked: false, children: [], listeners: {}, open: false,
+      value: '', textContent: '', checked: false, children: [], listeners: {}, open: false, style: {}, dataset: {},
       classList: { toggle() {}, add() {} },
       addEventListener(event, handler) { this.listeners[event] = handler; },
       append(...children) { this.children.push(...children); },
       replaceChildren() { this.children = []; },
       showModal() { this.open = true; },
       close() { this.open = false; this.listeners.close?.(); },
+      focus() { this.focused = true; },
     };
   }
   function element(selector) {
@@ -72,10 +82,103 @@ function fixture({ installed = false } = {}) {
     assert.equal(path, '/api/deploy-preview');
     return preview(data);
   };
-  return { context, element, edge, datagen, requests, previews, preview, realSubmit, state: vm.runInContext('state', context), fire(selector, event) { return element(selector).listeners[event]({ preventDefault() {} }); } };
+  return { context, element, edge, datagen, requests, previews, preview, realSubmit, state: vm.runInContext('state', context), fire(selector, event, overrides = {}) { return element(selector).listeners[event]({ preventDefault() {}, ...overrides }); } };
 }
 
-test('the preset picker lists all six architectures and their selected details', () => {
+test('architecture preview opens every preset and scenario without creating a deployment', () => {
+  const page = fixture();
+  page.context.updateControls();
+  assert.equal(page.element('#architecture-panel').hidden, true);
+  assert.equal(page.element('#architecture-image').src, undefined);
+  assert.equal(page.element('#preview-architecture').ariaExpanded, 'false');
+  assert.equal(page.element('#preview-architecture').disabled, false);
+  page.fire('#preview-architecture', 'click');
+  assert.equal(page.element('#architecture-title').focused, true);
+  for (const setup of setups) {
+    page.element('#setup-variant').value = setup.id;
+    page.fire('#setup-variant', 'change');
+    assert.equal(page.element('#architecture-panel').hidden, false);
+    assert.equal(page.element('#preview-architecture').ariaExpanded, 'true');
+    assert.equal(page.element('#architecture-title').textContent, setup.label);
+    assert.equal(page.element('#architecture-image').src, `/architectures/${setup.id}.png`);
+    assert.ok(page.element('#architecture-image').alt.includes(setup.components));
+    assert.equal(page.element('#architecture-loading').hidden, false);
+    assert.equal(page.element('#architecture-image').hidden, true);
+    page.fire('#architecture-image', 'load');
+    assert.equal(page.element('#architecture-loading').hidden, true);
+    assert.equal(page.element('#architecture-image').hidden, false);
+    assert.equal(page.element('#architecture-error').hidden, true);
+  }
+  assert.deepEqual(page.requests, []);
+  assert.deepEqual(page.previews, []);
+});
+
+test('architecture zoom is bounded, survives polling, and fits or resets when the preset changes', () => {
+  const page = fixture();
+  page.fire('#preview-architecture', 'click');
+  page.fire('#architecture-zoom-in', 'click');
+  page.context.updateControls();
+  assert.equal(page.element('#architecture-zoom').textContent, '125%');
+  for (let click = 0; click < 15; click++) page.fire('#architecture-zoom-in', 'click');
+  assert.equal(page.element('#architecture-zoom').textContent, '300%');
+  assert.equal(page.element('#architecture-image').style.width, '300%');
+  assert.equal(page.element('#architecture-image').style.height, '300%');
+  assert.equal(page.element('#architecture-zoom-in').disabled, true);
+  assert.equal(page.element('#architecture-zoom-out').disabled, false);
+  for (let click = 0; click < 15; click++) page.fire('#architecture-zoom-out', 'click');
+  assert.equal(page.element('#architecture-zoom').textContent, '50%');
+  assert.equal(page.element('#architecture-zoom-out').disabled, true);
+  assert.equal(page.element('#architecture-zoom-in').disabled, false);
+  page.element('#architecture-viewport').scrollTop = 200;
+  page.element('#architecture-viewport').scrollLeft = 120;
+  page.fire('#architecture-fit', 'click');
+  assert.equal(page.element('#architecture-zoom').textContent, '100%');
+  assert.equal(page.element('#architecture-viewport').scrollTop, 0);
+  assert.equal(page.element('#architecture-viewport').scrollLeft, 0);
+  page.fire('#architecture-zoom-in', 'click');
+  page.element('#setup-variant').value = 'configuration-rollout';
+  page.fire('#setup-variant', 'change');
+  assert.equal(page.element('#architecture-zoom').textContent, '100%');
+});
+
+test('architecture preview follows saved deployments and remains usable with Docker disconnected', () => {
+  const page = fixture({ installed: true });
+  page.fire('#preview-architecture', 'click');
+  page.state.status.deployment.setup = 'configuration-rollout';
+  page.context.updateControls();
+  assert.equal(page.element('#architecture-image').src, '/architectures/configuration-rollout.png');
+  page.state.connected = false;
+  page.context.updateControls();
+  assert.equal(page.element('#preview-architecture').disabled, false);
+  page.fire('#close-architecture', 'click');
+  assert.equal(page.element('#architecture-panel').hidden, true);
+  assert.equal(page.element('#preview-architecture').ariaExpanded, 'false');
+  assert.equal(page.element('#preview-architecture').focused, true);
+  page.fire('#preview-architecture', 'click');
+  let prevented = false;
+  page.fire('#architecture-panel', 'keydown', { key: 'Escape', preventDefault() { prevented = true; } });
+  assert.equal(prevented, true);
+  assert.equal(page.element('#architecture-panel').hidden, true);
+});
+
+test('architecture image failures show a useful error and reopening retries the selected image', () => {
+  const page = fixture();
+  page.fire('#preview-architecture', 'click');
+  page.fire('#architecture-image', 'error');
+  assert.equal(page.element('#architecture-loading').hidden, true);
+  assert.equal(page.element('#architecture-image').hidden, true);
+  assert.equal(page.element('#architecture-error').hidden, false);
+  page.context.updateControls();
+  assert.equal(page.element('#architecture-error').hidden, false);
+  page.fire('#close-architecture', 'click');
+  page.fire('#preview-architecture', 'click');
+  assert.equal(page.element('#architecture-error').hidden, true);
+  assert.equal(page.element('#architecture-loading').hidden, false);
+  page.fire('#architecture-image', 'load');
+  assert.equal(page.element('#architecture-image').hidden, false);
+});
+
+test('the preset picker lists architectures and scenarios with their selected details', () => {
   const page = fixture();
   page.context.renderSetups();
   assert.deepEqual(page.element('#setup-variant').children.map((option) => option.textContent), setups.map((setup) => setup.label));
@@ -86,6 +189,27 @@ test('the preset picker lists all six architectures and their selected details',
     assert.equal(page.element('#setup-components').textContent, setup.components);
     assert.equal(page.element('#setup-description').textContent, `Best for: ${setup.description}`);
   }
+});
+
+test('scenario guides follow the selected type and scenario requests preserve its ID', async () => {
+  const page = fixture();
+  for (const setup of setups.filter((setup) => setup.scenario)) {
+    page.element('#setup-variant').value = setup.id;
+    page.fire('#setup-variant', 'change');
+    assert.equal(page.element('#scenario-guide').hidden, false);
+    assert.deepEqual(page.element('#scenario-steps').children.map((step) => step.textContent), setup.scenario.steps);
+    assert.equal(page.element('#scenario-success').textContent, `Success: ${setup.scenario.success}`);
+    assert.equal(page.datagen.checked, setup.features.includes('datagen'));
+    assert.equal(page.datagen.disabled, setup.features.includes('datagen'));
+    assert.equal(page.edge.disabled, !['cluster', 'scaled'].includes(setup.preset));
+    await page.fire('#deploy-form', 'submit');
+    assert.equal(page.previews.at(-1).setup, setup.id);
+    page.fire('#cancel-deployment', 'click');
+  }
+  page.element('#setup-variant').value = 'minimal';
+  page.fire('#setup-variant', 'change');
+  assert.equal(page.element('#scenario-guide').hidden, true);
+  assert.equal(page.element('#scenario-steps').children.length, 0);
 });
 
 test('hybrid requires Edge once, preserves datagen, and releases Edge on a new selection', async () => {

@@ -16,6 +16,7 @@ function fixture({ mode = 'keep', failSettings = false, failAction = false } = {
       value: '', textContent: '', open: false, dataset: {}, listeners: {},
       classList: { toggle() {}, add() {} },
       addEventListener(event, listener) { this.listeners[event] = listener; },
+      replaceChildren() {},
       showModal() { this.open = true; },
       close() { this.open = false; this.listeners.close?.(); },
     });

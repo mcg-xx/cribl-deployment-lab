@@ -23,9 +23,10 @@ import urllib.request
 
 ROOT = Path(__file__).resolve().parent.parent
 UI = ROOT / "ui"
-PRODUCT_LOGOS = {"/icons/cribl.svg", "/icons/cribl-stream.svg", "/icons/cribl-edge.svg", "/icons/docker.svg"}
+PRODUCT_LOGOS = {"/icons/cribl.svg", "/icons/cribl-stream.svg", "/icons/cribl-edge.svg", "/icons/docker.svg", "/icons/cribl-deployment-lab.png"}
 sys.path.insert(0, str(UI))
 from deployments import Catalog, read_identity
+from scenarios import SCENARIOS
 FEATURES = [
     {"id": "stack", "label": "Cribl core", "description": "Cribl Stream or Edge in the selected deployment setup. Required for every deployment."},
     {"id": "edge", "label": "Cribl Edge", "description": "Collect data at the edge; managed by the Leader in distributed labs.", "setups": ["cluster", "scaled", "edge", "hybrid"]},
@@ -40,6 +41,14 @@ SETUPS = [
     {"id": "hybrid", "label": "Stream + Edge lab", "components": "1 Leader + 2 Stream Workers + 2 managed Edge Nodes", "description": "Manage Stream Worker Groups and Edge Fleets together", "minMajor": 4, "features": ["edge"]},
     {"id": "multi-instance", "label": "Multi-instance lab", "components": "2 independent Cribl Stream instances", "description": "Compare pipelines and configurations in separate instances", "minMajor": 4, "features": []},
 ]
+BASE_SETUPS = {setup["id"]: setup for setup in SETUPS}
+SETUPS += [{**BASE_SETUPS[scenario["preset"]], "id": identifier, "preset": scenario["preset"],
+            "label": scenario["title"], "description": scenario["description"],
+            "features": scenario.get("features", BASE_SETUPS[scenario["preset"]]["features"]),
+            "scenario": scenario}
+           for identifier, scenario in SCENARIOS.items()]
+ARCHITECTURE_IMAGES = {f"/architectures/{setup['id']}.png": ROOT / "output/imagegen/architectures" / f"{setup['id']}.png"
+                       for setup in SETUPS}
 VERSION_RE = re.compile(r"[4-9]\.[0-9]{1,2}\.[0-9]{1,2}\Z")
 ANSI_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")
 SECRET_RE = re.compile(r"password|passwd|token|secret|credential|encryption.?key|to login|user[12]/user[12]|authorization|api.?key", re.I)
@@ -87,6 +96,7 @@ def version_key(value):
 def deployment_ports(offset, setup, features):
     if offset is None:
         return []
+    setup = SCENARIOS.get(setup, {}).get("preset", setup)
     distributed = setup in {"cluster", "scaled", "hybrid"}
     return [{"service": label, "hostPort": host + offset, "containerPort": target, "protocol": "tcp", "enabled": enabled}
             for label, host, target, enabled in [
@@ -135,6 +145,7 @@ def selected_features(value, setup="cluster"):
         raise ValueError("Choose only supported deployment components.")
     required = selected_setup(setup)["features"]
     selected = [feature for feature in FEATURE_IDS if feature == "stack" or feature in value or feature in required]
+    setup = SCENARIOS.get(setup, {}).get("preset", setup)
     if "edge" in selected and setup not in {"cluster", "scaled", "edge", "hybrid"}:
         raise ValueError("Managed Edge Nodes require a distributed Stream setup.")
     return selected
@@ -143,7 +154,9 @@ def selected_features(value, setup="cluster"):
 def compatible(version, features, setup="cluster"):
     if not isinstance(version, str) or not VERSION_RE.fullmatch(version):
         return False
-    return (version_key(version)[0] >= selected_setup(setup)["minMajor"]
+    selected = selected_setup(setup)
+    setup = SCENARIOS.get(setup, {}).get("preset", setup)
+    return (version_key(version)[0] >= selected["minMajor"]
             and all(feature in FEATURE_IDS for feature in features)
             and ("edge" not in features or setup in {"cluster", "scaled", "edge", "hybrid"}))
 
@@ -892,8 +905,10 @@ class Handler(http.server.BaseHTTPRequestHandler):
                 features = selected_features(query.get("features", ["stack"])[0].split(","), setup)
                 self.respond(200, dashboard.registry.versions(features, query.get("refresh") == ["1"], **({"setup": setup} if setup != "cluster" else {})))
             elif parsed.path in PRODUCT_LOGOS:
-                content_type = "image/gif" if parsed.path.endswith(".gif") else "image/svg+xml"
+                content_type = "image/png" if parsed.path.endswith(".png") else "image/svg+xml"
                 self.respond(200, (UI / parsed.path[1:]).read_bytes(), content_type)
+            elif parsed.path in ARCHITECTURE_IMAGES:
+                self.respond(200, ARCHITECTURE_IMAGES[parsed.path].read_bytes(), "image/png")
             elif parsed.path in {"/", "/index.html", "/ports", "/activity", "/images", "/app.js", "/styles.css"}:
                 filename = "index.html" if parsed.path in {"/", "/ports", "/activity", "/images"} else parsed.path[1:]
                 content_type = {"index.html": "text/html; charset=utf-8", "app.js": "text/javascript; charset=utf-8", "styles.css": "text/css; charset=utf-8"}[filename]

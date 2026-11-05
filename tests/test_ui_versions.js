@@ -15,6 +15,7 @@ function fixture({ previous = '4.16.1', installed = null, setup = 'cluster', fea
       classList: { toggle() {} },
       addEventListener(event, handler) { this.listeners[event] = handler; },
       append(...children) { this.children.push(...children); },
+      replaceChildren(...children) { this.children = children; },
     };
   }
   function Option(text, value) {

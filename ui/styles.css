@@ -96,11 +96,33 @@ p {
 .brand {
   display:flex;
   align-items:center;
+  gap:10px;
   max-width:100%;
   min-width:0;
 }
 .brand-symbol {
-  flex:0 0 36px;
+  display:block;
+  flex:0 0 44px;
+  width:44px;
+  height:44px;
+}
+.brand-wordmark {
+  display:flex;
+  flex-direction:column;
+  line-height:1;
+  gap:4px;
+}
+.brand-name {
+  color:var(--text);
+  font-size:17px;
+  font-weight:700;
+  letter-spacing:-.3px;
+}
+.brand-tagline {
+  color:var(--muted);
+  font-size:9px;
+  font-weight:600;
+  letter-spacing:.75px;
 }
 .capability-note {
   margin-top:12px;
@@ -574,9 +596,53 @@ select:disabled {
   white-space:normal;
 }
 .monitor-column {
+  display:grid;
+  grid-auto-rows:1fr;
+  gap:22px;
+  min-width:0;
+}
+.architecture-panel {
   display:flex;
   flex-direction:column;
-  gap:22px;
+  min-width:0;
+}
+.architecture-toolbar {
+  display:flex;
+  flex-wrap:wrap;
+  align-items:center;
+  gap:8px;
+  padding:0 22px 16px;
+}
+.architecture-toolbar output {
+  min-width:42px;
+  text-align:center;
+  font-size:12px;
+}
+.architecture-toolbar .field-hint {
+  margin:0;
+}
+.architecture-message {
+  margin:0 22px 12px;
+}
+.architecture-viewport {
+  flex:1;
+  height:0;
+  min-height:180px;
+  overflow:auto;
+  background:var(--background);
+  border-top:1px solid var(--border);
+}
+.architecture-viewport:focus-visible {
+  outline:2px solid var(--primary);
+  outline-offset:-2px;
+}
+#architecture-image {
+  display:block;
+  width:100%;
+  height:100%;
+  max-width:none;
+  object-fit:contain;
+  margin-inline:auto;
 }
 .count-badge {
   font-size:11px;
