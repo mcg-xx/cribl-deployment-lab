@@ -778,7 +778,7 @@ class HttpTests(unittest.TestCase):
                 self.assertEqual(status, 200)
                 self.assertEqual(headers["Content-Type"], "image/png")
                 self.assertTrue(data.startswith(b"\x89PNG\r\n\x1a\n"))
-                self.assertEqual(data, (ui.ROOT / "output/imagegen/architectures" / f"{setup['id']}.png").read_bytes())
+                self.assertEqual(data, (ui.ROOT / "docs/assets/imagegen/architectures" / f"{setup['id']}.png").read_bytes())
 
     def test_architecture_images_keep_the_static_allowlist_and_request_protection(self):
         for path in ["/architectures/unknown.png", "/architectures/../server.py",

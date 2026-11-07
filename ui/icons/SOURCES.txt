@@ -18,6 +18,6 @@ Edge.Mark group only: wordmark removed and viewBox cropped. Original paths and c
 
 cribl-deployment-lab.png
 Header icon derived from the project's chosen option 3 Container Launch logo:
-../../output/imagegen/logos/03-container-launch.png
+../../docs/assets/imagegen/logos/03-container-launch.png
 Icon-only version with a transparent background and ivory container details.
 

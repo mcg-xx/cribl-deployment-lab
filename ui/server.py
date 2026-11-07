@@ -47,7 +47,7 @@ SETUPS += [{**BASE_SETUPS[scenario["preset"]], "id": identifier, "preset": scena
             "features": scenario.get("features", BASE_SETUPS[scenario["preset"]]["features"]),
             "scenario": scenario}
            for identifier, scenario in SCENARIOS.items()]
-ARCHITECTURE_IMAGES = {f"/architectures/{setup['id']}.png": ROOT / "output/imagegen/architectures" / f"{setup['id']}.png"
+ARCHITECTURE_IMAGES = {f"/architectures/{setup['id']}.png": ROOT / "docs/assets/imagegen/architectures" / f"{setup['id']}.png"
                        for setup in SETUPS}
 VERSION_RE = re.compile(r"[4-9]\.[0-9]{1,2}\.[0-9]{1,2}\Z")
 ANSI_RE = re.compile(r"\x1b(?:\[[0-?]*[ -/]*[@-~]|\][^\x07]*(?:\x07|\x1b\\))")

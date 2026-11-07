@@ -1,3 +1,5 @@
+![Cribl deployment lab](ui/icons/cribl-deployment-lab.png)
+
 # Cribl deployment lab
 
 A local web dashboard for deploying, comparing, monitoring, and removing self-hosted Cribl Stream and Edge labs with Docker Compose. The dashboard and deployment tools use Python's standard library; no Python packages or Node installation are needed to run them.

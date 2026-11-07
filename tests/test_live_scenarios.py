@@ -44,7 +44,7 @@ class LiveRunnerTests(unittest.TestCase):
                 result = live.main()
             self.assertEqual(result, int(error is not None))
             self.assertEqual(base.exists(), error is not None)
-            report = json.loads((root / 'output/scenario-validation.json').read_text())[0]
+            report = json.loads((root / 'docs/assets/scenario-validation.json').read_text())[0]
             if error:
                 self.assertEqual(report['retainedDirectory'], str(base))
                 self.assertEqual((base / 'catalog.sqlite3').read_text(), 'receipt')

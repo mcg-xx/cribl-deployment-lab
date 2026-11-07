@@ -1,0 +1,45 @@
+Generation mode: built-in image_gen (one call per option)
+Options 4-6: opaque PNGs on an ivory background.
+
+04-ribbon-monogram.png
+
+Use case: logo-brand
+Asset type: original project logo for “Cribl deployment lab”, a local dashboard for deploying and monitoring Cribl Stream and Edge container labs.
+Primary request: a unique polished logo with Cribl's playful, confident data-engineering flair, clean geometry and fluid negative space, expressed through a soft pastel palette.
+Style/medium: crisp flat vector-like brand design rendered as a PNG, strong distinctive silhouette, simple purposeful shapes, clean edges and balanced negative space. Sophisticated developer-tool branding.
+Composition/framing: one complete centered logo on a square solid ivory canvas, a large icon above a modest two-line wordmark. Generous clear margins; all artwork inside the frame.
+Text (verbatim): "Cribl" on the first line and "DEPLOYMENT LAB" on the second line. Spell Cribl C-r-i-b-l. Clean rounded geometric sans serif, first line bold, second line smaller and spaced, excellent legibility and kerning. Wordmark in muted deep desaturated teal #395E65.
+Color palette: pastel seafoam mint #A7DFD3, lavender #C7BBE9, pale peach #F4C4B5, optional butter yellow #F3E1A6. Deep muted teal only for typography and necessary small details.
+Scene/backdrop: completely opaque uniform warm ivory #FFFCF6, including all negative space.
+Constraints: a single finished logo, not a presentation board or mockup. Original project identity, no reproduction of the official Cribl corporate icon or official lettering. No numbers inside the artwork, no extra text, watermark, swatches, shadows, 3D, bevels, texture or decorative clutter. No flask, goat, container blocks or launch arrow. Favor broad readable shapes and restrained flat fills.
+Subject: an ingenious compact interwoven CL monogram: one broad open mint C-shaped ribbon and one lavender L-shaped ribbon combine into a single harmonious asymmetric icon, with a small integrated peach rounded endpoint suggesting a connected data path. The C and L should be discoverable in the negative space while the whole mark has a memorable fluid silhouette. Subtle visual rhythm of data routing. Three large flat colored shapes maximum, not a knot of many thin lines. No surrounding badge or outline.
+
+========================================================================
+
+05-topology-bloom.png
+
+Use case: logo-brand
+Asset type: original project logo for “Cribl deployment lab”, a local dashboard for deploying and monitoring Cribl Stream and Edge container labs.
+Primary request: a unique polished logo with Cribl's playful, confident data-engineering flair, clean geometry and fluid negative space, expressed through a soft pastel palette.
+Style/medium: crisp flat vector-like brand design rendered as a PNG, strong distinctive silhouette, simple purposeful shapes, clean edges and balanced negative space. Sophisticated developer-tool branding.
+Composition/framing: one complete centered logo on a square solid ivory canvas, a large icon above a modest two-line wordmark. Generous clear margins; all artwork inside the frame.
+Text (verbatim): "Cribl" on the first line and "DEPLOYMENT LAB" on the second line. Spell Cribl C-r-i-b-l. Clean rounded geometric sans serif, first line bold, second line smaller and spaced, excellent legibility and kerning. Wordmark in muted deep desaturated teal #395E65.
+Color palette: pastel seafoam mint #A7DFD3, lavender #C7BBE9, pale peach #F4C4B5, optional butter yellow #F3E1A6. Deep muted teal only for typography and necessary small details.
+Scene/backdrop: completely opaque uniform warm ivory #FFFCF6, including all negative space.
+Constraints: a single finished logo, not a presentation board or mockup. Original project identity, no reproduction of the official Cribl corporate icon or official lettering. No numbers inside the artwork, no extra text, watermark, swatches, shadows, 3D, bevels, texture or decorative clutter. No flask, goat, container blocks or launch arrow. Favor broad readable shapes and restrained flat fills.
+Subject: a topology bloom emblem, three broad softly curving pastel branches growing outward from one compact central hub. The branch terminals are generous geometric rounded petal-like nodes, one mint, one lavender and one peach. Form an elegant slightly asymmetric botanical-meets-network silhouette that suggests a thriving connected deployment lab, with the shapes joined into one unmistakable mark. Fluid but deliberately geometric, compact and highly readable at small size. A clever network icon that happens to bloom, not a realistic flower, not a chemical molecule. No hairline connections, no dotted orbit, no complex diagram, no background badge.
+
+========================================================================
+
+06-data-kite.png
+
+Use case: logo-brand
+Asset type: original project logo for “Cribl deployment lab”, a local dashboard for deploying and monitoring Cribl Stream and Edge container labs.
+Primary request: a unique polished logo with Cribl's playful, confident data-engineering flair, clean geometry and fluid negative space, expressed through a soft pastel palette.
+Style/medium: crisp flat vector-like brand design rendered as a PNG, strong distinctive silhouette, simple purposeful shapes, clean edges and balanced negative space. Sophisticated developer-tool branding.
+Composition/framing: one complete centered logo on a square solid ivory canvas, a large icon above a modest two-line wordmark. Generous clear margins; all artwork inside the frame.
+Text (verbatim): "Cribl" on the first line and "DEPLOYMENT LAB" on the second line. Spell Cribl C-r-i-b-l. Clean rounded geometric sans serif, first line bold, second line smaller and spaced, excellent legibility and kerning. Wordmark in muted deep desaturated teal #395E65.
+Color palette: pastel seafoam mint #A7DFD3, lavender #C7BBE9, pale peach #F4C4B5, optional butter yellow #F3E1A6. Deep muted teal only for typography and necessary small details.
+Scene/backdrop: completely opaque uniform warm ivory #FFFCF6, including all negative space.
+Constraints: a single finished logo, not a presentation board or mockup. Original project identity, no reproduction of the official Cribl corporate icon or official lettering. No numbers inside the artwork, no extra text, watermark, swatches, shadows, 3D, bevels, texture or decorative clutter. No flask, goat, container blocks or launch arrow. Favor broad readable shapes and restrained flat fills.
+Subject: an original data kite emblem: an upright softly rounded diamond folded into three broad pastel mint, lavender and peach facets, with two short elegant curved ribbon tails that suggest flowing telemetry streams. The facets use clever ivory negative-space seams and the tails connect naturally to the diamond. Light, friendly and precise, a distinctive simple emblem for learning, exploration and routing data. The whole mark is an upward vertical diamond, not a right-facing triangular paper plane, not a rocket, not an arrow, and not Cribl's corporate symbol. Keep the tails broad and simple and avoid little floating decorations.

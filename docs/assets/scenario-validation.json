@@ -1,0 +1,126 @@
+[
+  {
+    "scenario": "security-onboarding",
+    "version": "4.19.2",
+    "testedAt": "2026-11-01T15:25:11.981984+00:00",
+    "evidence": {
+      "previewEvents": 3,
+      "tcpSyslogEvents": 3,
+      "incompleteTagged": true
+    },
+    "status": "passed",
+    "seconds": 25.4
+  },
+  {
+    "scenario": "sensitive-data",
+    "version": "4.19.2",
+    "testedAt": "2026-11-01T15:25:37.367611+00:00",
+    "evidence": {
+      "previewEvents": 2,
+      "capturedEvents": 4,
+      "originalSensitiveValuesRemaining": 0
+    },
+    "status": "passed",
+    "seconds": 25.1
+  },
+  {
+    "scenario": "noise-reduction",
+    "version": "4.19.2",
+    "testedAt": "2026-11-01T15:26:02.491069+00:00",
+    "evidence": {
+      "preservedEventIds": [
+        "n2",
+        "n3",
+        "n4",
+        "n5"
+      ],
+      "droppedEventIds": [
+        "n1"
+      ],
+      "liveCaptureVerified": true
+    },
+    "status": "passed",
+    "seconds": 31.2
+  },
+  {
+    "scenario": "processing-comparison",
+    "version": "4.19.2",
+    "testedAt": "2026-11-01T15:26:33.645204+00:00",
+    "evidence": {
+      "approachAEvents": 5,
+      "approachBEvents": 4,
+      "sameInput": true,
+      "independentEdit": true
+    },
+    "status": "passed",
+    "seconds": 27.5
+  },
+  {
+    "scenario": "configuration-rollout",
+    "version": "4.19.2",
+    "testedAt": "2026-11-01T15:27:28.259631+00:00",
+    "evidence": {
+      "v1Workers": [
+        "worker1",
+        "worker2",
+        "worker3",
+        "worker4"
+      ],
+      "v2Workers": [
+        "worker1",
+        "worker2",
+        "worker3",
+        "worker4"
+      ],
+      "v2AfterRestart": "worker4"
+    },
+    "status": "passed",
+    "seconds": 105.8
+  },
+  {
+    "scenario": "worker-recovery",
+    "version": "4.19.2",
+    "testedAt": "2026-11-01T15:43:44.784756+00:00",
+    "evidence": {
+      "stoppedService": "worker2",
+      "processingDuringOutage": [
+        "worker1"
+      ],
+      "reconnected": true,
+      "processingAfterRecovery": true
+    },
+    "status": "passed",
+    "seconds": 93.8
+  },
+  {
+    "scenario": "leader-outage",
+    "version": "4.19.2",
+    "testedAt": "2026-11-01T15:30:22.737294+00:00",
+    "evidence": {
+      "stoppedService": "leader",
+      "processingDuringOutage": [
+        "worker1",
+        "worker2"
+      ],
+      "reconnected": true,
+      "processingAfterRecovery": true
+    },
+    "status": "passed",
+    "seconds": 112.3
+  },
+  {
+    "scenario": "edge-to-stream",
+    "version": "4.19.2",
+    "testedAt": "2026-11-01T15:40:08.473296+00:00",
+    "evidence": {
+      "capturedOrigins": [
+        "edge1",
+        "edge2"
+      ],
+      "destination": "devnull",
+      "transport": "worker1:10080 on Docker network"
+    },
+    "status": "passed",
+    "seconds": 189.5
+  }
+]

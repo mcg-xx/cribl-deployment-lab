@@ -153,8 +153,8 @@ def main():
     if any(name not in SCENARIOS for name in selected):
         raise SystemExit('Unknown scenario ID')
     results = []
-    destination = ROOT / 'output/scenario-validation.json'
-    destination.parent.mkdir(exist_ok=True)
+    destination = ROOT / 'docs/assets/scenario-validation.json'
+    destination.parent.mkdir(parents=True, exist_ok=True)
     base = Path(tempfile.mkdtemp(prefix='cribl-live-scenarios-'))
     catalog = Catalog()
     for scenario in selected:

@@ -1,0 +1,49 @@
+Generation mode: built-in image_gen (one call per version)
+Visual reference: https://cribl.io/press-kit/
+Final deliverables: opaque PNGs on an ivory background.
+
+01-flow-flask.png
+
+Use case: logo-brand
+Asset type: original project logo for “Cribl deployment lab”, a local dashboard for deploying and monitoring Cribl Stream and Edge container labs.
+Primary request: a unique polished logo with Cribl's playful, confident data-engineering flair, clean geometry and fluid negative space, expressed through a soft pastel palette.
+Style/medium: precise flat vector-like brand design rendered as a PNG, strong distinctive silhouette, purposeful simple shapes, sharp clean edges, professional optical balance.
+Composition/framing: one complete centered logo on a square solid ivory canvas: a large icon above a modest two-line wordmark. Generous clear margins, entire design in frame.
+Text (verbatim): "Cribl" on the first line and "DEPLOYMENT LAB" on the second line. Spell Cribl C-r-i-b-l. Use a clean rounded geometric sans serif, excellent kerning, first line bold, second line smaller and spaced, highly readable. Wordmark in muted deep desaturated teal #395E65.
+Color palette: pastel seafoam mint #A7DFD3, lavender #C7BBE9, pale peach #F4C4B5, optional butter yellow #F3E1A6. Pastel colored symbol with deep muted teal only for typography and necessary small details.
+Scene/backdrop: a perfectly solid opaque warm ivory #FFFCF6 canvas, including all gaps and negative space. The background is intentional and must fill the entire square.
+Constraints: a single finished logo only; no scene, stationery, mockup, presentation board, palette swatches, subtitle, watermark, 3D, gradients, bevel, shadow or texture. Create an original project identity. Do not reproduce the official Cribl corporate icon or official lettering. No extra text.
+Subject: a compact contemporary laboratory flask whose bulb is formed by three broad, elegantly interlocking flowing data ribbons in mint, lavender and peach. The open neck and rounded triangular flask silhouette must remain unmistakable. One tiny pastel circular data bubble above the neck. Clever negative space and a subtle suggestion of forward movement in the ribbon ends; not a generic chemistry clipart. The flask is the entire symbol. Minimal and iconic, no extra decoration.
+Final rendering: absolutely crisp pristine logo artwork on solid ivory, large clean flat color shapes with no ragged edges or stray speckles. This is an opaque complete logo asset.
+
+========================================================================
+
+02-goat-network.png
+
+Use case: logo-brand
+Asset type: original project logo for “Cribl deployment lab”, a local dashboard for deploying and monitoring Cribl Stream and Edge container labs.
+Primary request: a unique polished logo with Cribl's playful, confident data-engineering flair, clean geometry and fluid negative space, expressed through a soft pastel palette.
+Style/medium: precise flat vector-like brand design rendered as a PNG, strong distinctive silhouette, purposeful simple shapes, sharp clean edges, professional optical balance.
+Composition/framing: one complete centered logo on a square solid ivory canvas: a large icon above a modest two-line wordmark. Generous clear margins, entire design in frame.
+Text (verbatim): "Cribl" on the first line and "DEPLOYMENT LAB" on the second line. Spell Cribl C-r-i-b-l. Use a clean rounded geometric sans serif, excellent kerning, first line bold, second line smaller and spaced, highly readable. Wordmark in muted deep desaturated teal #395E65.
+Color palette: pastel seafoam mint #A7DFD3, lavender #C7BBE9, pale peach #F4C4B5, optional butter yellow #F3E1A6. Pastel colored symbol with deep muted teal only for typography and necessary small details.
+Scene/backdrop: a perfectly solid opaque warm ivory #FFFCF6 canvas, including all gaps and negative space. The background is intentional and must fill the entire square.
+Constraints: a single finished logo only; no scene, stationery, mockup, presentation board, palette swatches, subtitle, watermark, 3D, gradients, bevel, shadow or texture. Create an original project identity. Do not reproduce the official Cribl corporate icon or official lettering. No extra text.
+Subject: an original friendly geometric goat-head emblem in frontal view, subtly referencing the playful goat culture of Cribl. Two bold curved lavender horns, mint angular-rounded face, pale peach ears, tiny dark teal eyes and compact muzzle; the beard terminates in a small rounded node connected to two tiny branching pastel endpoint nodes to suggest a deployment topology. A memorable smart mascot with just a few large flat shapes. More sophisticated brand mark than cartoon; no full body, no clothes, no laboratory flask, no shield, no surrounding badge.
+Final rendering: absolutely crisp pristine logo artwork on solid ivory, large clean flat color shapes with no ragged edges or stray speckles. This is an opaque complete logo asset.
+
+========================================================================
+
+03-container-launch.png
+
+Use case: logo-brand
+Asset type: original project logo for “Cribl deployment lab”, a local dashboard for deploying and monitoring Cribl Stream and Edge container labs.
+Primary request: a unique polished logo with Cribl's playful, confident data-engineering flair, clean geometry and fluid negative space, expressed through a soft pastel palette.
+Style/medium: precise flat vector-like brand design rendered as a PNG, strong distinctive silhouette, purposeful simple shapes, sharp clean edges, professional optical balance.
+Composition/framing: one complete centered logo on a square solid ivory canvas: a large icon above a modest two-line wordmark. Generous clear margins, entire design in frame.
+Text (verbatim): "Cribl" on the first line and "DEPLOYMENT LAB" on the second line. Spell Cribl C-r-i-b-l. Use a clean rounded geometric sans serif, excellent kerning, first line bold, second line smaller and spaced, highly readable. Wordmark in muted deep desaturated teal #395E65.
+Color palette: pastel seafoam mint #A7DFD3, lavender #C7BBE9, pale peach #F4C4B5, optional butter yellow #F3E1A6. Pastel colored symbol with deep muted teal only for typography and necessary small details.
+Scene/backdrop: a perfectly solid opaque warm ivory #FFFCF6 canvas, including all gaps and negative space. The background is intentional and must fill the entire square.
+Constraints: a single finished logo only; no scene, stationery, mockup, presentation board, palette swatches, subtitle, watermark, 3D, gradients, bevel, shadow or texture. Create an original project identity. Do not reproduce the official Cribl corporate icon or official lettering. No extra text.
+Subject: an abstract geometric deployment launch symbol: three modular rounded container blocks form a compact ascending cluster, one mint, one lavender, one peach. A single bold curved mint data path threads through the negative space and ends in an upward-right launch arrow; the blocks and path should read as one memorable integrated icon. Controlled flat geometric construction with slight isometric suggestion but no actual 3D rendering. Original crisp balanced silhouette, light and playful with an enterprise developer-tool finish. No goat, no flask, no rocket, no extra decorations.
+Final rendering: absolutely crisp pristine logo artwork on solid ivory, large clean flat color shapes with no ragged edges or stray speckles. This is an opaque complete logo asset.

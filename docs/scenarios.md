@@ -58,16 +58,16 @@ Eight 1536 × 1024 PNGs use the same pastel style as the original preset images.
 
 | Scenario | PNG |
 | --- | --- |
-| Security log onboarding | [security-onboarding.png](../output/imagegen/architectures/security-onboarding.png) |
-| Sensitive-data removal | [sensitive-data.png](../output/imagegen/architectures/sensitive-data.png) |
-| Noise reduction | [noise-reduction.png](../output/imagegen/architectures/noise-reduction.png) |
-| Compare two processing approaches | [processing-comparison.png](../output/imagegen/architectures/processing-comparison.png) |
-| Deploy consistent configuration | [configuration-rollout.png](../output/imagegen/architectures/configuration-rollout.png) |
-| Worker interruption and recovery | [worker-recovery.png](../output/imagegen/architectures/worker-recovery.png) |
-| Processing during a Leader outage | [leader-outage.png](../output/imagegen/architectures/leader-outage.png) |
-| Edge-to-Stream collection | [edge-to-stream.png](../output/imagegen/architectures/edge-to-stream.png) |
+| Security log onboarding | [security-onboarding.png](assets/imagegen/architectures/security-onboarding.png) |
+| Sensitive-data removal | [sensitive-data.png](assets/imagegen/architectures/sensitive-data.png) |
+| Noise reduction | [noise-reduction.png](assets/imagegen/architectures/noise-reduction.png) |
+| Compare two processing approaches | [processing-comparison.png](assets/imagegen/architectures/processing-comparison.png) |
+| Deploy consistent configuration | [configuration-rollout.png](assets/imagegen/architectures/configuration-rollout.png) |
+| Worker interruption and recovery | [worker-recovery.png](assets/imagegen/architectures/worker-recovery.png) |
+| Processing during a Leader outage | [leader-outage.png](assets/imagegen/architectures/leader-outage.png) |
+| Edge-to-Stream collection | [edge-to-stream.png](assets/imagegen/architectures/edge-to-stream.png) |
 
-[Download all eight images](../output/imagegen/architectures/cribl-scenario-architectures.zip) · [Generation prompts](../output/imagegen/architectures/scenario-prompts.json). Created with the built-in imagegen tool.
+[Download all eight images](assets/imagegen/architectures/cribl-scenario-architectures.zip) · [Generation prompts](assets/imagegen/architectures/scenario-prompts.json). Created with the built-in imagegen tool.
 
 ## Validation results
 
@@ -75,7 +75,7 @@ Eight 1536 × 1024 PNGs use the same pastel style as the original preset images.
 
 The final regression checks passed **197 Python tests**, **96 JavaScript tests**, and the Bash launcher checks. The live tests exposed and fixed pipeline API startup timing, premature Fleet readiness, and repeat Sample data setup producing an empty commit.
 
-See [the machine-readable results](../output/scenario-validation.json). To repeat all eight exercises (creates and removes temporary labs), run:
+See [the machine-readable results](assets/scenario-validation.json). To repeat all eight exercises (creates and removes temporary labs), run:
 
 ```bash
 python3 tests/live_scenarios.py
