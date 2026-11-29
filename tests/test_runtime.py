@@ -19,6 +19,14 @@ CONTAINER = "a" * 12
 IMAGE = "sha256:" + "a" * 64
 
 
+def creation_docker(command, **kwargs):
+    if command[:4] == ["docker", "ps", "-aq", "--filter"] and command[-1].startswith("label=com.docker.compose.project.working_dir="):
+        return CONTAINER
+    if command == ["docker", "inspect", "--format", "{{.Image}}", CONTAINER]:
+        return IMAGE
+    return ""
+
+
 class RuntimeTests(unittest.TestCase):
     def setUp(self):
         self.temporary = tempfile.TemporaryDirectory()
@@ -35,7 +43,7 @@ class RuntimeTests(unittest.TestCase):
         self.addCleanup(enrollment.stop)
 
     def create(self, setup="minimal"):
-        with patch.object(runtime, "run", return_value=""), patch.object(runtime, "compose_command", return_value=["docker", "compose"]), patch.object(runtime, "wait_ready"), patch.object(runtime, "api", return_value={"token": "test-token", "items": [{"commit": "abcd1234"}]}):
+        with patch.object(runtime, "run", side_effect=creation_docker), patch.object(runtime, "compose_command", return_value=["docker", "compose"]), patch.object(runtime, "wait_ready"), patch.object(runtime, "api", return_value={"token": "test-token", "items": [{"commit": "abcd1234"}]}):
             self.deployment.create(VERSION, setup)
         return self.deployment
 
@@ -46,6 +54,7 @@ class RuntimeTests(unittest.TestCase):
             self.assertEqual(path.stat().st_mode & 0o777, 0o600)
         self.assertEqual((self.workdir / "PRODUCT").read_text(), "cribl\n")
         self.assertEqual((self.workdir / "VERSION").read_text(), VERSION + "\n")
+        self.assertEqual((self.workdir / ".deployment-images").read_text().splitlines(), [IMAGE])
         self.assertTrue(self.deployment.project.startswith("cribl_"))
         self.assertFalse((self.workdir / ".dashboard-incomplete").exists())
         self.assertIsNotNone(self.catalog.get(str(self.workdir)))
@@ -67,6 +76,7 @@ class RuntimeTests(unittest.TestCase):
                 self.deployment.create(VERSION, "minimal")
         self.assertTrue((self.workdir / "stack-compose.yml").is_file())
         self.assertTrue((self.workdir / ".dashboard-incomplete").is_file())
+        self.assertFalse((self.workdir / ".deployment-images").exists())
         self.assertIsNotNone(self.catalog.get(str(self.workdir)))
 
     def test_conflicting_project_resources_prevent_creation(self):
@@ -74,6 +84,18 @@ class RuntimeTests(unittest.TestCase):
             with self.assertRaisesRegex(ValueError, "already exist"):
                 self.deployment.create(VERSION, "minimal")
         self.assertFalse(self.workdir.exists())
+
+    def test_cleanup_after_conflicting_volume_only_releases_reservation(self):
+        self.catalog.select(self.workdir, self.workdir)
+        self.catalog.reserve(self.workdir, VERSION)
+        with patch.object(runtime, "run", side_effect=["", "", "", "preexisting-volume"]), patch.object(runtime, "compose_command", return_value=["docker", "compose"]):
+            with self.assertRaisesRegex(ValueError, "already exist"):
+                self.deployment.create(VERSION, "minimal")
+        self.assertEqual(self.catalog.get(self.workdir)["initialized"], 0)
+        with patch.object(runtime, "run") as docker:
+            self.deployment.cleanup(images=True)
+        docker.assert_not_called()
+        self.assertIsNone(self.catalog.get(self.workdir))
 
     def test_matching_version_required_for_addons(self):
         self.create()
@@ -229,20 +251,23 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(any(path == "version/commit" or path.endswith("/deploy") for _, path, _ in calls))
         self.assertFalse((self.workdir / ".dashboard-incomplete").exists())
 
-    def cleanup_commands(self, *, owner=None, shared=True, fail_remove=False, bad_container=False):
+    def cleanup_commands(self, *, owner=None, shared=True, fail_remove=False, bad_container=False,
+                         containers=CONTAINER, local_images=IMAGE):
         calls = []
         def docker(command, **kwargs):
             calls.append(command)
             if command[:3] == ["docker", "ps", "-aq"]:
-                return ("other-container" if shared else "") if command[-1].startswith("ancestor=") else ("--all" if bad_container else CONTAINER)
+                return ("other-container" if shared else "") if command[-1].startswith("ancestor=") else ("--all" if bad_container else containers)
             if command[:3] == ["docker", "inspect", "--format"]:
                 return IMAGE if command[3] == "{{.Image}}" else str(self.workdir if owner is None else owner)
             if command[:3] == ["docker", "network", "ls"]:
                 return "owned-network"
             if command[:3] == ["docker", "volume", "ls"]:
                 return "owned-volume"
+            if command == ["docker", "image", "ls", "-a", "-q", "--no-trunc"]:
+                return local_images
             if command[:3] == ["docker", "image", "ls"]:
-                return IMAGE
+                self.fail(f"Unexpected image lookup: {command}")
             if fail_remove and command[:3] == ["docker", "volume", "rm"]:
                 raise RuntimeError("volume busy")
             return ""
@@ -261,12 +286,33 @@ class RuntimeTests(unittest.TestCase):
         self.assertFalse(self.workdir.exists())
         self.assertIsNone(self.catalog.get(str(self.workdir)))
 
-    def test_cleanup_can_remove_unused_images(self):
+    def test_cleanup_removes_only_recorded_image_after_tag_moves_and_containers_are_gone(self):
         self.create()
-        calls, docker = self.cleanup_commands(shared=False)
+        replacement = "sha256:" + "b" * 64
+        calls, docker = self.cleanup_commands(shared=False, containers="", local_images=IMAGE + "\n" + replacement)
         with patch.object(runtime, "run", side_effect=docker):
             self.deployment.cleanup(images=True)
-        self.assertIn(["docker", "image", "rm", IMAGE], calls)
+        self.assertEqual([command for command in calls if command[:3] == ["docker", "image", "rm"]],
+                         [["docker", "image", "rm", IMAGE]])
+
+    def test_tag_only_receipt_without_containers_keeps_replacement_image(self):
+        self.create()
+        (self.workdir / ".deployment-images").write_text(f"cribl/cribl:{VERSION}\n")
+        calls, docker = self.cleanup_commands(shared=False, containers="")
+        with patch.object(runtime, "run", side_effect=docker):
+            self.deployment.cleanup(images=True)
+        self.assertFalse(any(command[:3] == ["docker", "image", "rm"] for command in calls))
+        self.assertFalse(self.workdir.exists())
+
+    def test_linked_image_receipt_cannot_authorize_removal(self):
+        self.create()
+        receipt = self.workdir / ".deployment-images"
+        receipt.rename(self.base / "unrelated-receipt")
+        receipt.symlink_to(self.base / "unrelated-receipt")
+        calls, docker = self.cleanup_commands(shared=False, containers="")
+        with patch.object(runtime, "run", side_effect=docker), self.assertRaises((ValueError, OSError)):
+            self.deployment.cleanup(images=True)
+        self.assertFalse(any("rm" in command or "stop" in command for command in calls))
 
     def test_cleanup_refuses_foreign_product_or_container_owner(self):
         self.create()
@@ -315,6 +361,8 @@ class RuntimeTests(unittest.TestCase):
 
     def test_image_removal_failure_retains_receipt_and_catalog_for_retry(self):
         self.create()
+        receipt = self.workdir / ".deployment-images"
+        receipt.write_text(f"cribl/cribl:{VERSION}\n")
         calls, docker = self.cleanup_commands(shared=False)
         def fail_image(command, **kwargs):
             if command[:3] == ["docker", "image", "rm"]:
@@ -323,8 +371,13 @@ class RuntimeTests(unittest.TestCase):
         with patch.object(runtime, "run", side_effect=fail_image):
             with self.assertRaisesRegex(RuntimeError, "another tag"):
                 self.deployment.cleanup(images=True)
-        self.assertTrue((self.workdir / ".deployment-images").is_file())
+        self.assertEqual(receipt.read_text().splitlines(), [IMAGE])
         self.assertIsNotNone(self.catalog.get(str(self.workdir)))
+        calls, docker = self.cleanup_commands(shared=False, containers="", local_images="")
+        with patch.object(runtime, "run", side_effect=docker):
+            self.deployment.cleanup(images=True)
+        self.assertFalse(any(command[:3] == ["docker", "image", "rm"] for command in calls))
+        self.assertIsNone(self.catalog.get(str(self.workdir)))
 
     def test_cleanup_uses_catalog_when_directory_was_removed(self):
         self.create()
@@ -334,6 +387,25 @@ class RuntimeTests(unittest.TestCase):
             self.deployment.cleanup()
         self.assertIn(["docker", "rm", CONTAINER], calls)
         self.assertIsNone(self.catalog.get(str(self.workdir)))
+
+    def test_legacy_missing_directory_requires_container_ownership_and_preserves_it_for_retry(self):
+        self.catalog.reserve(self.workdir, VERSION)
+        with self.catalog.connection() as database:
+            database.execute("UPDATE deployments SET initialized = NULL")
+        with patch.object(runtime, "run", side_effect=["", "", "existing-volume"]) as docker:
+            with self.assertRaisesRegex(ValueError, "cannot establish ownership"):
+                self.deployment.cleanup(images=True)
+        self.assertFalse(any("rm" in call.args[0] or "stop" in call.args[0] for call in docker.call_args_list))
+        self.assertIsNone(self.catalog.get(self.workdir)["initialized"])
+        _, docker = self.cleanup_commands(fail_remove=True)
+        with patch.object(runtime, "run", side_effect=docker):
+            with self.assertRaisesRegex(RuntimeError, "volume busy"):
+                self.deployment.cleanup()
+        self.assertEqual(self.catalog.get(self.workdir)["initialized"], 1)
+        with patch.object(runtime, "run", side_effect=["", "", "owned-volume", ""]) as docker:
+            self.deployment.cleanup()
+        docker.assert_called_with(["docker", "volume", "rm", "owned-volume"])
+        self.assertIsNone(self.catalog.get(self.workdir))
 
     def test_cleanup_does_not_cross_nested_catalog_deployments(self):
         self.create()

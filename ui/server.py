@@ -14,6 +14,7 @@ import re
 import secrets
 import signal
 import sqlite3
+import stat
 import subprocess
 import sys
 import threading
@@ -26,6 +27,7 @@ UI = ROOT / "ui"
 PRODUCT_LOGOS = {"/icons/cribl.svg", "/icons/cribl-stream.svg", "/icons/cribl-edge.svg", "/icons/docker.svg", "/icons/cribl-deployment-lab.png"}
 sys.path.insert(0, str(UI))
 from deployments import Catalog, read_identity
+from runtime import private_write
 from scenarios import SCENARIOS
 FEATURES = [
     {"id": "stack", "label": "Cribl core", "description": "Cribl Stream or Edge in the selected deployment setup. Required for every deployment."},
@@ -355,8 +357,14 @@ class Dashboard:
             version = None
         marker = workdir / ".dashboard-incomplete"
         try:
-            incomplete = marker.read_text().strip() if marker.exists() else None
-        except OSError:
+            with open(marker, encoding="utf-8", opener=lambda path, flags: os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as saved:
+                info = os.fstat(saved.fileno())
+                if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                    raise ValueError("Invalid marker file")
+                incomplete = saved.read().strip()
+        except FileNotFoundError:
+            incomplete = None
+        except (OSError, ValueError):
             incomplete = "An incomplete deployment marker could not be read. Inspect the deployment files before continuing."
         setup = "cluster"
         try:
@@ -416,6 +424,8 @@ class Dashboard:
         if row and row["project"]:
             if identity and identity != (row["project"], row["port_offset"]):
                 raise ValueError("The saved Docker project changed. Inspect the deployment files before continuing.")
+            if row["initialized"] == 0 and identity is None:
+                return None
             return row["project"]
         if identity:
             return identity[0]
@@ -431,7 +441,10 @@ class Dashboard:
                                  '"workdir":{{json (.Label "com.docker.compose.project.working_dir")}},'
                                  '"service":{{json (.Label "com.docker.compose.service")}}}')
             else:
-                command.extend(["label=com.docker.compose.project=" + self.project(), "--filter",
+                project = self.project()
+                if project is None:
+                    return {"available": True, "error": None}, []
+                command.extend(["label=com.docker.compose.project=" + project, "--filter",
                                 "label=com.docker.compose.project.working_dir=" + str(self.workdir)])
             result = subprocess.run([*command, "--format", output_format], capture_output=True, text=True, timeout=10, check=False)
             if result.returncode:
@@ -845,7 +858,8 @@ class Dashboard:
         return success
 
     def mark_incomplete(self, feature):
-        (self.workdir / ".dashboard-incomplete").write_text(
+        private_write(
+            self.workdir / ".dashboard-incomplete",
             f"Setup for {feature} is unfinished. Inspect the activity log and deployment files. To intentionally delete its data and rebuild, use Stop and delete in Monitor and wait for cleanup to finish.\n")
 
 

@@ -9,6 +9,7 @@ import re
 import secrets
 import shutil
 import sqlite3
+import stat
 import subprocess
 import sys
 import tempfile
@@ -32,6 +33,7 @@ class NoRedirect(urllib.request.HTTPRedirectHandler):
 
 
 HTTP = urllib.request.build_opener(urllib.request.ProxyHandler({}), NoRedirect())
+IMAGE_ID = re.compile(r"sha256:[a-f0-9]{64}")
 
 
 def private_write(path, value):
@@ -73,6 +75,19 @@ def run(command, *, cwd=None, timeout=60, capture=True):
         # Commands never carry secrets; avoid echoing generated Compose content from diagnostics.
         raise RuntimeError(f"{' '.join(command[:3])} failed (exit {result.returncode}). Check Docker and the deployment activity log.")
     return result.stdout.strip() if capture else ""
+
+
+def container_images(containers):
+    if not containers or any(not re.fullmatch(r"[a-f0-9]{12,64}", identifier) for identifier in containers):
+        raise ValueError("Docker did not return valid deployment container identifiers.")
+    images = run(["docker", "inspect", "--format", "{{.Image}}", *containers]).splitlines()
+    if len(images) != len(containers) or any(not IMAGE_ID.fullmatch(image) for image in images):
+        raise ValueError("Docker returned incomplete or invalid container image identifiers.")
+    return set(images)
+
+
+def write_image_receipt(path, images):
+    private_write(path, "\n".join(sorted(images)) + "\n")
 
 
 def compose_command():
@@ -281,6 +296,7 @@ class Deployment:
         self.workdir.parent.mkdir(parents=True, exist_ok=True)
         self.workdir.mkdir(mode=0o700)
         private_write(self.workdir / "PRODUCT", "cribl\n")
+        self.catalog.mark_initialized(self.workdir, self.project, self.offset)
         self.version, self.setup, self.scenario = version, setup, scenario
         # Fixed category characters satisfy Cribl's password complexity rule.
         self.password = "LabA1_" + secrets.token_hex(24)
@@ -288,13 +304,15 @@ class Deployment:
         private_write(self.workdir / ".env", f"COMPOSE_PROJECT_NAME={self.project}\nPORT_OFFSET={self.offset}\nCRIBL_ADMIN_PASSWORD={self.password}\nCRIBL_DIST_TOKEN={self.token}\n")
         private_write(self.workdir / "VERSION", version + "\n")
         private_write(self.workdir / "SETUP", saved_setup + "\n")
-        private_write(self.workdir / ".deployment-images", f"cribl/cribl:{version}\n")
         write_compose(self.workdir / "stack-compose.yml", build_compose(version, setup, self.offset, self.password, self.token))
         self.incomplete("deployment")
         self.compose("config", "--quiet", capture=True)
         print(f"Deploying Cribl {version} ({setup}) in {self.workdir}", flush=True)
         self.compose("pull")
         self.compose("up", "-d")
+        containers = run(["docker", "ps", "-aq", "--filter", f"label=com.docker.compose.project={self.project}",
+                          "--filter", f"label=com.docker.compose.project.working_dir={self.workdir}"]).split()
+        write_image_receipt(self.workdir / ".deployment-images", container_images(containers))
         self.ready()
         self.incomplete("initial configuration commit")
         admin_ports = [9420 + self.offset] if setup == "edge" else [9000 + self.offset]
@@ -461,6 +479,11 @@ class Deployment:
             if marker.is_symlink() or not marker.is_file() or marker.read_text().strip() != "cribl":
                 raise ValueError("Refusing cleanup: this is not a Cribl lab directory.")
             identity = read_identity(self.workdir)
+        if identity is None and row and row["initialized"] == 0:
+            self.catalog.forget(self.workdir, reservation_only=True)
+            print("Released the unused deployment reservation. Docker resources and files were kept.", flush=True)
+            return
+        disk_identity = identity
         if identity is None:
             if not row or not row["project"]:
                 raise ValueError("Refusing cleanup: the partial deployment has no catalog identity.")
@@ -483,18 +506,37 @@ class Deployment:
         volumes = run(["docker", "volume", "ls", "-q", "--filter", f"label=com.docker.compose.project={self.project}"]).split()
         if any(not re.fullmatch(r"[a-zA-Z0-9][a-zA-Z0-9_.-]*", value) for value in networks + volumes):
             raise ValueError("Docker returned an invalid network or volume identifier.")
+        if row and row["project"] and row["initialized"] != 1:
+            if disk_identity or containers:
+                # Preserve verified ownership if cleanup removes containers but later fails on a volume.
+                self.catalog.mark_initialized(self.workdir, *identity)
+            elif networks or volumes or self.workdir.exists():
+                raise ValueError("Refusing cleanup: the legacy catalog reservation cannot establish ownership of the remaining files or Docker resources.")
         image_ids = set()
         if images:
             if containers:
-                image_ids.update(run(["docker", "inspect", "--format", "{{.Image}}", *containers]).split())
+                image_ids = container_images(containers)
             receipt = self.workdir / ".deployment-images"
-            if receipt.is_file():
-                for reference in receipt.read_text().splitlines():
-                    if not re.fullmatch(r"cribl/cribl:[4-9]\.[0-9]{1,2}\.[0-9]{1,2}", reference):
-                        raise ValueError("The saved deployment image reference is invalid.")
-                    image_ids.update(run(["docker", "image", "ls", "-q", "--no-trunc", reference]).split())
-            if any(not re.fullmatch(r"sha256:[a-f0-9]{64}", image) for image in image_ids):
-                raise ValueError("Docker returned an invalid image identifier.")
+            try:
+                with open(receipt, encoding="utf-8", opener=lambda path, flags: os.open(path, flags | os.O_NOFOLLOW | os.O_NONBLOCK)) as saved:
+                    info = os.fstat(saved.fileno())
+                    if not stat.S_ISREG(info.st_mode) or info.st_nlink != 1:
+                        raise ValueError("Invalid deployment image receipt.")
+                    for line in saved:
+                        reference = line.rstrip("\n")
+                        if IMAGE_ID.fullmatch(reference):
+                            image_ids.add(reference)
+                        elif not re.fullmatch(r"cribl/cribl:[4-9]\.[0-9]{1,2}\.[0-9]{1,2}", reference):
+                            raise ValueError("The saved deployment image reference is invalid.")
+                if not image_ids:
+                    print("Kept the image because the legacy receipt contains only a tag and no deployment container identifies it.", flush=True)
+            except FileNotFoundError:
+                pass
+            if containers and self.workdir.exists():
+                # Save the evidence before removing the containers so cleanup can be retried.
+                write_image_receipt(receipt, image_ids)
+            if image_ids:
+                image_ids.intersection_update(run(["docker", "image", "ls", "-a", "-q", "--no-trunc"]).split())
         if containers:
             run(["docker", "stop", "--time", "30", *containers], timeout=120)
             run(["docker", "rm", *containers])

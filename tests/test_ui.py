@@ -615,6 +615,20 @@ class DashboardTests(unittest.TestCase):
                 else:
                     self.assertEqual(self.dashboard.job["phase"], "completed")
 
+    def test_linked_marker_is_reported_as_unreadable_and_replaced_privately(self):
+        self.existing()
+        target = Path(self.temp.name) / "fixture.txt"
+        target.write_text("original fixture contents")
+        marker = self.dashboard.workdir / ".dashboard-incomplete"
+        marker.symlink_to(target)
+        self.assertIn("could not be read", self.dashboard.deployment()["incomplete"])
+
+        self.dashboard.mark_incomplete("edge")
+        self.assertEqual(target.read_text(), "original fixture contents")
+        self.assertFalse(marker.is_symlink())
+        self.assertEqual(marker.stat().st_mode & 0o777, 0o600)
+        self.assertIn("Setup for edge is unfinished.", self.dashboard.deployment()["incomplete"])
+
     def test_failed_setup_persists_marker_blocks_retry_and_success_clears_it(self):
         self.existing()
         self.dashboard.job = {"status": "running", "logs": []}
@@ -941,9 +955,10 @@ elif args == ["stop", "--time", "10", "a" * 12]:
         time.sleep(0.02)
 elif args == ["inspect", "--format", "{{.Image}}", "a" * 12, "b" * 12]:
     print("sha256:" + "c" * 64)
+    print("sha256:" + "c" * 64)
 elif args == ["inspect", "--format", '{{index .Config.Labels "com.docker.compose.project.working_dir"}}', "a" * 12, "b" * 12]:
     print(os.environ["DASHBOARD_TEST_WORKDIR"] + "\\n" + os.environ["DASHBOARD_TEST_WORKDIR"])
-elif args == ["image", "ls", "-q", "--no-trunc", "cribl/cribl:4.14.0"]:
+elif args == ["image", "ls", "-a", "-q", "--no-trunc"]:
     print("sha256:" + "c" * 64)
 elif args == ["ps", "-aq", "--filter", "ancestor=sha256:" + "c" * 64]:
     pass

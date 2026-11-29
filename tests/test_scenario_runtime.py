@@ -12,6 +12,7 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT / "ui"))
 import runtime
 from deployments import Catalog
+from test_runtime import creation_docker
 
 VERSION = "4.19.2"
 
@@ -26,7 +27,7 @@ class ScenarioRuntimeTests(unittest.TestCase):
         self.commit = 0
         for target, replacement in (
             ("deployments.ports_available", {"return_value": True}),
-            ("runtime.run", {"return_value": ""}),
+            ("runtime.run", {"side_effect": creation_docker}),
             ("runtime.compose_command", {"return_value": ["docker", "compose"]}),
             ("runtime.wait_ready", {}),
             ("runtime.wait_enrolled", {}),

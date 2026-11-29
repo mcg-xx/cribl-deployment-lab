@@ -1,11 +1,13 @@
 """Catalog checks use temporary databases and mocked free ports; no Docker needed."""
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import closing
 import hashlib
 import importlib.util
 import json
 import os
 from pathlib import Path
 import socket
+import sqlite3
 import subprocess
 import tempfile
 import unittest
@@ -96,6 +98,25 @@ class CatalogTests(unittest.TestCase):
         another = self.existing("other_4152", None)
         self.assertIsNone(deployments.read_identity(another))
         self.assertEqual(len(self.catalog.list()), 1)
+
+    def test_old_catalog_keeps_selection_and_checks_initialization_against_disk(self):
+        existing = self.existing()
+        missing = self.workdir("absent")
+        self.catalog.path.parent.mkdir()
+        with closing(sqlite3.connect(self.catalog.path)) as database:
+            database.execute("""CREATE TABLE deployments (workdir TEXT PRIMARY KEY, workdirBase TEXT NOT NULL,
+                                project TEXT UNIQUE, port_offset INTEGER, selected INTEGER NOT NULL DEFAULT 0)""")
+            database.executemany("INSERT INTO deployments VALUES (?, ?, ?, ?, ?)",
+                                 [(str(existing), str(existing), "cribl", 0, 1),
+                                  (str(missing), str(missing), "cribl_other", 100, 0)])
+            database.commit()
+        with ThreadPoolExecutor(max_workers=4) as workers:
+            selected = list(workers.map(lambda _: self.catalog.get_selected(), range(4)))
+        self.assertTrue(all(row["workdir"] == str(existing) for row in selected))
+        self.catalog.remember(existing, existing)
+        self.catalog.remember(missing, missing)
+        self.assertEqual(self.catalog.get(existing)["initialized"], 1)
+        self.assertIsNone(self.catalog.get(missing)["initialized"])
 
     def test_changed_identity_cannot_redirect_an_existing_reservation_or_selection(self):
         first = self.workdir()

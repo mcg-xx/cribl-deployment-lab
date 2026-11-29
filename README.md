@@ -81,6 +81,8 @@ Stopped labs retain their reservations. Other programs can still occupy these po
 
 **Stop** keeps containers, volumes, configuration, and images. **Start** resumes them. The dashboard's delete controls require typing `DELETE` and remove the selected deployment's containers, networks, volumes, and entire deployment directory. The image-removal option also removes unused images belonging to that deployment and preserves images used by other containers.
 
+Cleanup identifies images by the immutable IDs used by the lab’s containers. If an older lab has only a saved tag and its containers are already gone, cleanup leaves the image installed.
+
 The **Exit behavior** menu offers keep running (default), stop and keep data, delete and keep images, or delete including unused images. Choosing a destructive exit mode requires confirmation and arms cleanup for normal server termination. Closing the browser alone does not stop Python. Force-killing the server cannot run graceful cleanup. Exit behavior applies only to the selected deployment and resets when switching labs or restarting the dashboard.
 
 ## Command line

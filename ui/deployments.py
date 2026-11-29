@@ -138,15 +138,22 @@ class Catalog:
         database = sqlite3.connect(self.path, timeout=30)
         database.row_factory = sqlite3.Row
         try:
-            database.execute("""CREATE TABLE IF NOT EXISTS deployments (
-                workdir TEXT PRIMARY KEY,
-                workdirBase TEXT NOT NULL,
-                project TEXT UNIQUE,
-                port_offset INTEGER,
-                selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
-                CHECK ((project IS NULL) = (port_offset IS NULL))
-            )""")
-            database.execute("CREATE UNIQUE INDEX IF NOT EXISTS selected_deployment ON deployments(selected) WHERE selected = 1")
+            if database.execute("PRAGMA user_version").fetchone()[0] == 0:
+                database.execute("BEGIN IMMEDIATE")
+                database.execute("""CREATE TABLE IF NOT EXISTS deployments (
+                    workdir TEXT PRIMARY KEY,
+                    workdirBase TEXT NOT NULL,
+                    project TEXT UNIQUE,
+                    port_offset INTEGER,
+                    selected INTEGER NOT NULL DEFAULT 0 CHECK (selected IN (0, 1)),
+                    CHECK ((project IS NULL) = (port_offset IS NULL))
+                )""")
+                # Older reservations have unknown ownership until verified from disk or Docker.
+                if "initialized" not in {row["name"] for row in database.execute("PRAGMA table_info(deployments)")}:
+                    database.execute("ALTER TABLE deployments ADD COLUMN initialized INTEGER CHECK (initialized IN (0, 1))")
+                database.execute("CREATE UNIQUE INDEX IF NOT EXISTS selected_deployment ON deployments(selected) WHERE selected = 1")
+                database.execute("PRAGMA user_version = 1")
+                database.commit()
             yield database
             database.commit()
         except BaseException:
@@ -169,7 +176,7 @@ class Catalog:
         if not self.path.exists():
             return None
         with self.connection() as database:
-            row = database.execute(f"SELECT {FIELDS} FROM deployments WHERE workdir = ?", (workdir,)).fetchone()
+            row = database.execute(f"SELECT {FIELDS}, initialized FROM deployments WHERE workdir = ?", (workdir,)).fetchone()
             return dict(row) if row else None
 
     def check_identity(self, database, workdir, project, offset):
@@ -191,6 +198,7 @@ class Catalog:
                 raise ValueError(f"Deployment directories must not contain one another: {workdir} and {other}.")
         row = database.execute(f"SELECT {FIELDS} FROM deployments WHERE workdir = ?", (workdir,)).fetchone()
         identity = read_identity(workdir)
+        disk_initialized = 1 if identity is not None else None
         if row and row["project"] is not None:
             reserved = row["project"], row["port_offset"]
             if identity is not None and identity != reserved:
@@ -200,9 +208,11 @@ class Catalog:
             self.check_identity(database, workdir, *identity)
         project, offset = identity or (None, None)
         base = base if base is not None else row["workdirBase"] if row else workdir
-        database.execute("""INSERT INTO deployments (workdir, workdirBase, project, port_offset) VALUES (?, ?, ?, ?)
+        database.execute("""INSERT INTO deployments (workdir, workdirBase, project, port_offset, initialized) VALUES (?, ?, ?, ?, ?)
                             ON CONFLICT(workdir) DO UPDATE SET workdirBase = excluded.workdirBase,
-                                project = excluded.project, port_offset = excluded.port_offset""", (workdir, base, project, offset))
+                                project = excluded.project, port_offset = excluded.port_offset,
+                                initialized = COALESCE(excluded.initialized, deployments.initialized)""",
+                         (workdir, base, project, offset, disk_initialized))
         return {"workdir": workdir, "workdirBase": base, "project": project, "port_offset": offset}
 
     def remember(self, workdir, base):
@@ -269,18 +279,31 @@ class Catalog:
             ports = {port + offset for port in BASE_PORTS}
             if not ports.intersection(reserved_ports) and ports_available(ports):
                 project = row["project"] or "cribl_" + version.replace(".", "") + "_" + hashlib.sha256(workdir.encode()).hexdigest()[:12]
-                database.execute("UPDATE deployments SET project = ?, port_offset = ? WHERE workdir = ?", (project, offset, workdir))
+                database.execute("""UPDATE deployments SET initialized = CASE WHEN project IS NULL THEN 0 ELSE initialized END,
+                                    project = ?, port_offset = ? WHERE workdir = ?""", (project, offset, workdir))
                 return project, offset
         if required_offset is not None:
             raise ValueError("The reviewed or reserved host ports are no longer available. Free those ports and check ports again before creating the deployment.")
         raise ValueError("No free port range is available for another deployment. Remove an unused deployment or free its host ports.")
 
-    def forget(self, workdir):
+    def mark_initialized(self, workdir, project, offset):
+        with self.connection() as database:
+            updated = database.execute("UPDATE deployments SET initialized = 1 WHERE workdir = ? AND project = ? AND port_offset = ?",
+                                       (canonical_path(workdir), project, offset))
+            if updated.rowcount != 1:
+                raise ValueError("The deployment reservation changed. Check its directory and ports before continuing.")
+
+    def forget(self, workdir, *, reservation_only=False):
         workdir = canonical_path(workdir)
         if not self.path.exists():
             return
         with self.connection() as database:
-            database.execute("DELETE FROM deployments WHERE workdir = ?", (workdir,))
+            if reservation_only:
+                deleted = database.execute("DELETE FROM deployments WHERE workdir = ? AND initialized = 0", (workdir,))
+                if deleted.rowcount != 1:
+                    raise ValueError("The deployment reservation changed. Review the deployment before cleaning up.")
+            else:
+                database.execute("DELETE FROM deployments WHERE workdir = ?", (workdir,))
 
     def check_cleanup(self, workdir):
         workdir = canonical_path(workdir)

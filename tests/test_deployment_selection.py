@@ -150,6 +150,16 @@ class DeploymentTests(unittest.TestCase):
                 commands.append(command)
         self.assertNotEqual(commands[0][4], commands[1][4])
 
+    def test_uninitialized_reservation_does_not_stop_containers_before_cleanup(self):
+        self.dashboard.catalog.reserve(str(self.dashboard.workdir), "4.15.2")
+        del self.dashboard.containers
+        with patch.object(ui.subprocess, "run") as docker:
+            self.dashboard.action({"action": "delete", "confirmation": "DELETE"})
+            self.dashboard.stop_containers()
+            docker.assert_not_called()
+        commands = self.dashboard.start_job.call_args.args[0]
+        self.assertEqual([action for action, _ in commands], ["delete"])
+
     def test_legacy_selection_migrates_once_and_saved_list_survives_restart(self):
         legacy = self.directory / "legacy_4152"
         legacy.mkdir()

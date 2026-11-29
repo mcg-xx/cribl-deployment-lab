@@ -17,7 +17,7 @@ function container(id, state = 'running', overrides = {}) {
   };
 }
 
-function fixture(containers, { failAction = false, deferAction = false } = {}) {
+function fixture(containers, { failAction = false, deferAction = false, criblUrl = null } = {}) {
   const elements = new Map();
   let activeElement = null;
   function node(tagName = 'div') {
@@ -86,6 +86,7 @@ function fixture(containers, { failAction = false, deferAction = false } = {}) {
   `, context);
   const state = vm.runInContext('state', context);
   state.status.containers = containers;
+  state.status.criblUrl = criblUrl;
   context.renderContainers();
   return {
     element, state, requests, rowActions, stackActions,
@@ -125,7 +126,7 @@ test('Open Cribl follows the running Leader and standalone UI links provided by 
   assert.match(link, /target="_blank"/);
   for (const service of ['leader', 'stream', 'stream2', 'edge1']) {
     const cribl = container('cribl-id', 'running', { name: `${service}_4170`, service, criblUrl: 'http://localhost:19000', ports: '127.0.0.1:19000->9000/tcp' });
-    const page = fixture([cribl]);
+    const page = fixture([cribl], { criblUrl: cribl.criblUrl });
     assert.equal(page.element('#cribl-link').hidden, false);
     assert.equal(page.element('#cribl-link').href, 'http://localhost:19000');
     const rowLink = page.descendants().find((node) => node.tagName === 'A');
@@ -146,9 +147,23 @@ test('primary UI prefers the Leader and never invents worker links or accepts un
     container('leader', 'running', { service: 'leader', criblUrl: 'http://localhost:19000' }),
     container('unsafe', 'running', { criblUrl: 'javascript:alert(1)' }),
     container('remote', 'running', { criblUrl: 'https://example.com:443' }),
-  ]);
+  ], { criblUrl: 'http://localhost:19000' });
   assert.equal(page.element('#cribl-link').href, 'http://localhost:19000');
   assert.equal(page.descendants().filter((node) => node.tagName === 'A').length, 2);
+  for (const url of ['javascript:alert(1)', 'https://example.com:443', 'http://localhost:19999']) {
+    page.state.status.criblUrl = url;
+    page.render();
+    assert.equal(page.element('#cribl-link').hidden, true);
+  }
+});
+
+test('Open Cribl follows the primary Stream instance when Docker returns stream2 first', () => {
+  const first = container('first', 'running', { service: 'stream', criblUrl: 'http://localhost:9000' });
+  const second = container('second', 'running', { service: 'stream2', criblUrl: 'http://localhost:9001' });
+  const page = fixture([second, first], { criblUrl: first.criblUrl });
+  assert.equal(page.element('#cribl-link').hidden, false);
+  assert.equal(page.element('#cribl-link').href, first.criblUrl);
+  assert.deepEqual(page.descendants().filter((node) => node.tagName === 'A').map((node) => node.href), [second.criblUrl, first.criblUrl]);
 });
 
 test('Monitor follows action progress and errors, points to health below, and clears on deployment switch', () => {

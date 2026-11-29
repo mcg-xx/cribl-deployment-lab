@@ -495,10 +495,10 @@ function renderContainers() {
   $('#empty-state').hidden = filtered.length > 0;
   $('#empty-state h3').textContent = containers.length ? 'No matching containers' : 'Your services will appear here';
   $('#empty-state p').textContent = containers.length ? 'Try another name or image.' : 'Choose your version and components, then deploy your first Cribl deployment.';
-  const primary = containers.find((container) => container.service === 'leader' && containerUiUrl(container))
-    || containers.find((container) => containerUiUrl(container));
-  $('#cribl-link').hidden = !primary;
-  if (primary) $('#cribl-link').href = containerUiUrl(primary);
+  const primaryUrl = state.status?.criblUrl;
+  const primaryLink = $('#cribl-link');
+  primaryLink.hidden = !primaryUrl || !containers.some((container) => containerUiUrl(container) === primaryUrl);
+  if (!primaryLink.hidden) primaryLink.href = primaryUrl;
   updateControls();
   if (focusedAction?.containerId) {
     const button = Array.from(document.querySelectorAll('[data-action]')).find((item) =>
