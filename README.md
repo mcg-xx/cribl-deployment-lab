@@ -1,4 +1,6 @@
-![Cribl deployment lab](ui/icons/cribl-deployment-lab.png)
+<p align="center">
+  <img src="ui/icons/cribl-deployment-lab.png" alt="Cribl deployment lab" width="500">
+</p>
 
 # Cribl deployment lab
 
