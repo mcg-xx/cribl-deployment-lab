@@ -1055,6 +1055,16 @@ pre {
   gap:12px;
   flex-wrap:wrap;
 }
+#notice-activity-link {
+  margin-left:auto;
+}
+#notice-close {
+  font-size:24px;
+  line-height:1;
+  min-width:36px;
+  min-height:36px;
+  margin-inline-start:12px;
+}
 #notice-job {
   padding:0;
 }

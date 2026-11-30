@@ -63,13 +63,20 @@ function initializeNavigation() {
   }
 }
 
+function updateNoticeVisibility() {
+  const job = state.status?.job;
+  const dismissed = state.dismissedNoticeJob;
+  const showJob = job && !(dismissed && dismissed.id === job.id && dismissed.status === job.status);
+  $('#notice-bar').hidden = !showJob && !$('#notice').textContent;
+}
+
 function message(text, error = false, version = null) {
   state.noticeVersion = version;
   const notice = $('#notice');
   notice.textContent = text;
   notice.hidden = !text;
   $('#notice-bar').classList.toggle('danger', error);
-  $('#notice-bar').hidden = !text && !state.status?.job;
+  updateNoticeVisibility();
 }
 
 async function api(path, data) {
@@ -585,7 +592,7 @@ function renderJob() {
   const job = state.status?.job;
   $('#monitor-job').hidden = !job;
   $('#notice-job').hidden = !job;
-  $('#notice-bar').hidden = !job && !$('#notice').textContent;
+  updateNoticeVisibility();
   if (!job) {
     $('#job-badge').textContent = 'Idle';
     $('#job-badge').className = 'badge neutral';
@@ -914,6 +921,11 @@ $('#setup-variant').addEventListener('change', () => {
 $('#version').addEventListener('change', updateControls);
 $('#workdir-base').addEventListener('input', updateControls);
 $('#refresh-versions').addEventListener('click', () => loadVersions(true));
+$('#notice-close').addEventListener('click', () => {
+  const job = state.status?.job;
+  state.dismissedNoticeJob = job && { id: job.id, status: job.status };
+  message('');
+});
 $('#refresh-status').addEventListener('click', refreshStatus);
 $('#refresh-images').addEventListener('click', refreshImages);
 $('#container-search').addEventListener('input', renderContainers);
